@@ -106,7 +106,7 @@ void gf3d_vgraphics_rotate_camera(float degrees);
  * @brief get the matrix used for rendering the view
  * @return the view matrix sent to every rendering call
  */
-GFC_Matrix4 *gf3d_vgraphics_get_view_matrix();
+GFC_Matrix4 *gf3d_vgraphics_get_view_matrix();      //J note: I believe we put our hand-made SET_view_matrix function down at the bottom of this file
 
 /**
  * @brief get the projection matrix
@@ -160,5 +160,12 @@ SDL_Surface *gf3d_vgraphics_create_surface(Uint32 w,Uint32 h);
  * @note this will clear the data of the original surface if it is successful automatically.
  */
 SDL_Surface *gf3d_vgraphics_screen_convert(SDL_Surface **surface);
+
+/**  J add:
+ * @brief: Set the view matrix
+ * @param: the matrix to set the View matrix so
+*/
+
+void gf3d_vgraphics_set_view(GFC_Matrix4 view);
 
 #endif

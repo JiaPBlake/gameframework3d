@@ -28,6 +28,8 @@
 #include "gf3d_commands.h"
 #include "gf3d_texture.h"
 #include "gf2d_sprite.h"
+//J add:
+#include "gf3d_mesh.h"
 
 #include "gf3d_vgraphics.h"
 
@@ -148,7 +150,7 @@ void gf3d_vgraphics_init(const char *config)
     gfc_matrix4_identity(gf3d_vgraphics.ubo.view);
     gfc_matrix4_identity(gf3d_vgraphics.ubo.proj);
     
-    gfc_matrix4_perspective(
+    gfc_matrix4_perspective( //JNote:  Creates the Projection Matrix
         gf3d_vgraphics.ubo.proj,
         45 * GFC_DEGTORAD,
         resolution.x/resolution.y,
@@ -199,8 +201,12 @@ void gf3d_vgraphics_init(const char *config)
     gf3d_vgraphics.graphicsCommandPool = gf3d_command_graphics_pool_setup(gf3d_swapchain_get_swap_image_count());
 
     gf3d_vgraphics.enable_2d = 1;
+    //J add:
+    gf3d_vgraphics.enable_3d = 1;
+    gf3d_mesh_init(1024);
     gf2d_sprite_manager_init(1024);
-    renderPipe = gf2d_sprite_get_pipeline();
+    renderPipe = gf3d_mesh_get_pipeline();
+    //J NOTE:  this is the function we use to initialize the vector system. Sooo it's possible that I'd need to make renderPipe the mesh_pipeline
 
     gf3d_swapchain_create_depth_image();
     gf3d_swapchain_setup_frame_buffers(renderPipe);
@@ -312,7 +318,7 @@ void gf3d_vgraphics_setup(
 
 	slog_sync();
 
-    // create instance
+    // create instance  JNote: it's gonna create it based on vk_app_info
     vkCreateInstance(&gf3d_vgraphics.vk_instance_info, NULL, &gf3d_vgraphics.vk_instance);
 
     if (!gf3d_vgraphics.vk_instance)
@@ -577,6 +583,12 @@ void gf3d_vgraphics_get_projection_matrix(GFC_Matrix4 *proj)
 {
     if (!proj)return;
     memcpy(proj,gf3d_vgraphics.ubo.proj,sizeof(GFC_Matrix4));
+}
+
+void gf3d_vgraphics_set_view(GFC_Matrix4* view)
+{
+    if (!view)return;
+    gfc_matrix4_copy(gf3d_vgraphics.ubo.view, view);
 }
 
 void gf3d_vgraphics_get_view(GFC_Matrix4 *view)

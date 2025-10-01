@@ -29,7 +29,7 @@ typedef struct
     GFC_Vector2D center;
     float drawOrder;
     GFC_Vector3D padding;
-}SpriteUBO;
+}SpriteUBO;     // J note:  remember, Uniform Buffer Obj's have the standard commands/data for everything that's configurable on a per-render basis  for [sprites] in the specific pipeline
 
 typedef struct
 {
