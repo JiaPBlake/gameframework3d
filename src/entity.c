@@ -13,19 +13,24 @@ static EntitySystem entity_system = { 0 };
 
 // Forward declaration of clean-up related functions
 void entity_system_close();
+void entity_think(Entity* ent);
 
-
-Entity* entitynew() {
+Entity* entity_new() {
 	int i;
 
 	if (entity_system.entity_list) {
-		for (i = 0; i = entity_system.entity_max; i++) {
+		for (i = 0; i < entity_system.entity_max; i++) {
 			if ( !entity_system.entity_list[i]._inuse ) {
 				//Set all the defaults   (We will generate the Matrix on a per-usage basis)
 				entity_system.entity_list[i]._inuse = 1;
 				// NEED some color
-				entity_system.entity_list[i].color = GFC_COLOR_WHITE;
+				entity_system.entity_list[i].color = GFC_COLOR_WHITE;  //therwise it's transparent I think
 				entity_system.entity_list[i].scale = gfc_vector3d(1, 1, 1); //scale MUST be 1 obvi, 'cause.. 0 scale doesn't show
+
+				//Newly added Week 6 - Oct 9
+				entity_system.entity_list[i].doGenericUpdate = 0; //1 as in do NOT update
+
+				return &entity_system.entity_list[i];
 			}
 		}
 	}
@@ -50,16 +55,29 @@ void entity_free(Entity* ent) {
 
 }
 
-
 void entity_system_close() {
+	slog("Cleaning up the entity system");
 	int i;
+	//free all entities
 	if (entity_system.entity_list) {
-		for (i = 0; i = entity_system.entity_max; i++) {
+		for (i = 0; i < entity_system.entity_max; i++) {
 			if ( entity_system.entity_list[i]._inuse ) {
 				entity_free( &entity_system.entity_list[i] );
 			}
 		}
 	}
+	slog("Freed all entities");
+
+	//free the entity list we allocated
+	if (entity_system.entity_list)
+	{
+		free(entity_system.entity_list);
+	}
+
+	memset(&entity_system, 0, sizeof(EntitySystem));
+	//if (__DEBUG) slog("entity system closed");
+
+	slog("Entity system closed");
 }
 
 void entity_system_init(Uint32 max_ents) {
@@ -78,36 +96,82 @@ void entity_system_init(Uint32 max_ents) {
 
 }
 
+// Remember.  Passing an array data point around is ESSENTIALLY a pointer.  and since matrices are just 2d arrays,,,!!
+void entity_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
+	GFC_Matrix4 modelMat;
+	if (!ent) return;
 
-void entity_draw(Entity* ent) {
-
-
+	gfc_matrix4_from_vectors(
+		modelMat,
+		ent->position,
+		ent->rotation,
+		ent->scale
+	);
+	gf3d_mesh_draw(
+		ent->mesh,
+		modelMat,
+		ent->color,
+		ent->texture,
+		lightPos,
+		lightColor); //The light position and light color will need to be provided in the draw_ALL call
 }
 
 /**
  * @brief: Draw all the entities in the system  (J note:  I want to have a _toBeDrawn flag, I think.. perhaps that would be nice?)
 */
-void entity_system_draw_all() {
+void entity_system_draw_all(GFC_Vector3D lightPos, GFC_Color lightColor) {
 	int i;
 	if (entity_system.entity_list) {
-		for (i = 0; i = entity_system.entity_max; i++) {
+		for (i = 0; i < entity_system.entity_max; i++) {
 			if ( entity_system.entity_list[i]._inuse ) {
-				entity_draw(&entity_system.entity_list[i]);
+				entity_draw(&entity_system.entity_list[i], lightPos, lightColor);
 			}
 		}
 	}
 }
 
-/**
- * @brief: Draw all the entities in the system  (J note:  I want to have a _toBeDrawn flag, I think.. perhaps that would be nice?)
-*/
-void entity_system_think_all();
 
-/**
- * @brief: Draw all the entities in the system  (J note:  I want to have a _toBeDrawn flag, I think.. perhaps that would be nice?)
-*/
-void entity_system_update_all();
+void entity_think(Entity* ent) {
+	if (!ent) return;
+	if (ent->think) ent->think(ent); //CALL it's specific think function
+}
 
+void entity_system_think_all() {
+	int i;
+	if (entity_system.entity_list) {
+		for (i = 0; i < entity_system.entity_max; i++) {
+			//Negate this so that we can exit out of the loop as fast as possible
+			if (!entity_system.entity_list[i]._inuse) continue; 
+
+			entity_think(&entity_system.entity_list[i]);
+			
+		}
+	}
+}
+
+
+void entity_update(Entity* ent) {
+	if (!ent) return;
+	if (!ent->update) return;
+
+	//all the generic update
+	if (ent->doGenericUpdate) {
+		gfc_vector3d_add(ent->position, ent->position, ent->velocity);
+	}
+
+	ent->update(ent); //CALL it's specific think function
+}
+
+void entity_system_update_all() {
+	int i;
+	if (entity_system.entity_list) {
+		for (i = 0; i < entity_system.entity_max; i++) {
+			if (entity_system.entity_list[i]._inuse) {
+				entity_update(&entity_system.entity_list[i]);   // lowkey cannot remember if this is how it should be written
+			}
+		}
+	}
+}
 
 
 

@@ -152,10 +152,10 @@ void gf3d_vgraphics_init(const char *config)
     
     gfc_matrix4_perspective( //JNote:  Creates the Projection Matrix
         gf3d_vgraphics.ubo.proj,
-        45 * GFC_DEGTORAD,
+        45 * GFC_DEGTORAD,   //FOV
         resolution.x/resolution.y,
-        0.1f,
-        100000
+        0.1f,               //near plane (WORLD SPACE)
+        100000              //far plane.   NOT RENDER space (render space is 0-1)
     );
     
     gf3d_vgraphics.ubo.proj[1][1] *= -1;
@@ -203,11 +203,10 @@ void gf3d_vgraphics_init(const char *config)
     gf3d_vgraphics.enable_2d = 1;
     //J add:
     gf3d_vgraphics.enable_3d = 1;
-    gf3d_mesh_init(1024);
+    gf3d_mesh_init(1024); // J note: remember mesh needs to be initialized BEFORE sprite
     gf2d_sprite_manager_init(1024);
     renderPipe = gf3d_mesh_get_pipeline();
     //J NOTE:  this is the function we use to initialize the vector system. Sooo it's possible that I'd need to make renderPipe the mesh_pipeline
-
     gf3d_swapchain_create_depth_image();
     gf3d_swapchain_setup_frame_buffers(renderPipe);
     gf3d_vgraphics_semaphores_create();

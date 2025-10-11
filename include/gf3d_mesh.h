@@ -24,6 +24,10 @@ typedef struct
     GFC_Matrix4     proj;
     GFC_Vector4D    color;
     GFC_Vector4D    camera;
+    //WHAAAT the fuck we're adding types to MeshUBO  :(((
+    GFC_Vector4D    lightPos;
+    GFC_Vector4D    lightColor;
+
 }MeshUBO;
 
 typedef struct
@@ -83,10 +87,12 @@ Mesh *gf3d_mesh_load_obj(const char *filename);
  * @brief draw a mesh given the parameters
  * @param mesh - pointer to the mesh to draw
  * @param modelMat - the Model Matrix to use
- * @param mod - color mod (optional)
- * @paramt texture - Optional. If not provided, will use the default texture
+ * @param mod - color mod (optional -- use GFC_COLOR_WHITE for no change)
+ * @param texture - Optional. If not provided, will use the default texture
+ * @param lightPos - position for a single light
+ * @param lightPos - what color the light projects
  */
-void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* texture);
+void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* texture, GFC_Vector3D lightPos, GFC_Color lightColor);
 
 /**
  * @brief allocate a zero initialized mesh primitive

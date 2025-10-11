@@ -22,6 +22,9 @@
 //J add:
 #include "gf3d_camera.h"
 #include "gf3d_mesh.h"
+//J add:  Week 6 -- Oct 9
+#include "entity.h"
+#include "monster.h"
 
 extern int __DEBUG;
 
@@ -38,27 +41,38 @@ void exitGame()
 }
 
 
-int main(int argc,char *argv[])  //JNote: if you change that 0 -> 1, that means it will not delete the Log file anytime you run it new!
+int main(int argc,char *argv[])
 {
     //local variables
     //Sprite *bg;
     //J add:
-    Mesh* mesh;
-    Texture* texture;
+    //Mesh* mesh;
+    //Texture* texture;
     GFC_Vector3D cam = { 0, 50, 0 };
     GFC_Matrix4 id, dinoM;
+    float theta = 0;
+    // I literally have no intrinsic hold on these directions other than z.... +Z is FROM below me
+    GFC_Vector3D lightPos = { 50, 50, 0 };  //what the.. bomboclatt. The light is FIXED ONTO the model !!!!???/ >:((
+
+    //Monster Spawn:
+    int i;
+    //Entity* testMonster;
+
     //initializtion    
     parse_arguments(argc,argv);
-    init_logger("gf3d.log",0);
+    init_logger("gf3d.log",0);  //JNote: if you change that 0 -> 1, that means it will not delete the Log file anytime you run it new!
     slog("gf3d begin");
     //gfc init
     gfc_input_init("config/input.cfg");
     gfc_config_def_init();
-    gfc_action_init(1024);
     //gf3d init         here's where we get to Vulkan
     gf3d_vgraphics_init("config/setup.cfg");
     gf2d_font_init("config/font.cfg");
+    gfc_action_init(1024);
     gf2d_actor_init(1000);
+
+    //J add init:
+    entity_system_init(8);
     
     //game init
     srand(SDL_GetTicks());
@@ -66,11 +80,20 @@ int main(int argc,char *argv[])  //JNote: if you change that 0 -> 1, that means 
     //bg = gf2d_sprite_load_image("images/bg_flat.png");
     gf2d_mouse_load("actors/mouse.actor");
     //J add:
-    mesh = gf3d_mesh_load_obj("models/dino/dino.obj"); // I have yet to include mesh.h
-    texture = gf3d_texture_load("models/dino/dino.png");
-    gfc_matrix4_identity(id);       // I have yet to instantiate 'id'
+    //mesh = gf3d_mesh_load_obj("models/dino/dino.obj");
+    // Entity (Monster) spawn test:   works!! and it is indeed blue :o
+    //testMonster = monster_spawn(gfc_vector3d(0,0,0), GFC_COLOR_BLUE);
+    //slog("Dino mesh loaded");
+    //texture = gf3d_texture_load("models/dino/dino.png");
+    gfc_matrix4_identity(id);
 
-    gf3d_camera_look_at(gfc_vector3d(0, 0, 0), &cam);  // literally haven't even touched camera stuff yet
+    gf3d_camera_look_at(gfc_vector3d(0, 0, 0), &cam);
+
+    //monster_spawn() here.  Just spawn a bunch of agumon with random colors
+    for(i = 0; i < 50; i++) {        
+        monster_spawn(gfc_vector3d(gfc_crandom() * 50, gfc_crandom() * 50, gfc_crandom() * 50), gfc_color(gfc_random(), gfc_random(), gfc_random(), 1));
+    }
+    slog("Beginning game loop");
     // main game loop    
     while(!_done)
     {
@@ -78,13 +101,20 @@ int main(int argc,char *argv[])  //JNote: if you change that 0 -> 1, that means 
         gf2d_mouse_update();
         gf2d_font_update();
         //world updates
+        theta += 0.01;
+        gfc_matrix4_rotate_z(dinoM, id, theta);
+        //put ent think and ent update in here
+        entity_system_think_all();
+        entity_system_update_all();
 
         //camera updaes
         gf3d_camera_update_view();
 
+        // do NOT do ANYYY updates between render_start()  and render_end().
         gf3d_vgraphics_render_start();
                 //3D draws
-            gf3d_mesh_draw(mesh, id, GFC_COLOR_WHITE, texture);
+            //gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED);
+            entity_system_draw_all(lightPos, GFC_COLOR_WHITE);
 
                 //2D draws
                 //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0));
@@ -100,8 +130,9 @@ int main(int argc,char *argv[])  //JNote: if you change that 0 -> 1, that means 
     vkDeviceWaitIdle(gf3d_vgraphics_get_default_logical_device());    
     //cleanup
     slog("gf3d program end");
-    gf3d_mesh_free(mesh);
-    gf3d_texture_free(texture);
+    //gf3d_mesh_free(mesh);
+    //gf3d_texture_free(texture);
+    //entity_free(testMonster);
     exit(0);
     slog_sync();
     return 0;

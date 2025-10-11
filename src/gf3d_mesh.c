@@ -21,7 +21,7 @@ typedef struct
     Uint32                  chain_length;     /**<length of swap chain*/
     VkDevice                device;           /**<logical vulkan device*/
     Pipeline               *pipe;             /**<the pipeline associated with sprite rendering*/
-    VkVertexInputAttributeDescription   attributeDescriptions[MESH_ATTRIBUTE_COUNT];
+    VkVertexInputAttributeDescription   attributeDescriptions[MESH_ATTRIBUTE_COUNT];  //The attributes of the Vertext:  Position, UV, and Normal
     VkVertexInputBindingDescription     bindingDescription;
 
     //J new: Thursday 9/25  He already has a default.png  which we can use as his default texture
@@ -102,7 +102,7 @@ VkVertexInputAttributeDescription* gf3d_mesh_get_attribute_descriptions(Uint32* 
     mesh_manager.attributeDescriptions[2].format = VK_FORMAT_R32G32_SFLOAT;  //Texel is still 2D,  so only R & G
     mesh_manager.attributeDescriptions[2].offset = offsetof(Vertex, texel);
 
-    if (count)*count = MESH_ATTRIBUTE_COUNT;
+    if (count) *count = MESH_ATTRIBUTE_COUNT;
     return mesh_manager.attributeDescriptions;
 }
 
@@ -122,7 +122,7 @@ void gf3d_mesh_init(Uint32 mesh_max)
     Uint32 count;
     if (mesh_max == 0)
     {
-        slog("cannot intilize sprite manager for 0 meshes");
+        slog("cannot intialize sprite manager for 0 meshes");
         return;
     }
 
@@ -131,7 +131,7 @@ void gf3d_mesh_init(Uint32 mesh_max)
     mesh_manager.mesh_count = mesh_max;
     mesh_manager.device = gf3d_vgraphics_get_default_logical_device();
 
-    slog("We have just passed the Logical device get_default() function");
+    if(__DEBUG) slog("We have just passed the Logical device get_default() function");
 
     gf3d_mesh_get_attribute_descriptions(&count);
     // TO BE FREED:
@@ -144,7 +144,7 @@ void gf3d_mesh_init(Uint32 mesh_max)
         gf3d_mesh_get_attribute_descriptions(NULL),
         count,
         sizeof(MeshUBO),  //MeshUBO
-        VK_INDEX_TYPE_UINT16  // This needs to match the size of our Face (structure) -- as declared in mesh.h
+        VK_INDEX_TYPE_UINT16  // This needs to match the size of our Face (structure) -- as declared in mesh.h  hence why it's UINT16.  IF we have very larg emodels we might need Uint32
     );
 
     // TO BE FREED:
@@ -159,7 +159,9 @@ void gf3d_mesh_init(Uint32 mesh_max)
 // Allocates,  as in MALLOCS !! so [the MeshPrimitive pointer that's returned ITSELF] MUST be freed.
 MeshPrimitive* gf3d_mesh_primitive_new() {
     MeshPrimitive *out = NULL;
+    slog("In Mesh Primitive New");
     out = gfc_allocate_array(sizeof(MeshPrimitive), 1);
+    slog("Memory was allocated");
     return out;
 }
 
@@ -217,8 +219,8 @@ void gf3d_mesh_primitive_create_vertex_buffers(MeshPrimitive* prim) {
     Vertex* vertices;
     Uint32 vcount;
     size_t bufferSize;
-    VkBuffer stagingBuffer;
-    VkDeviceMemory stagingBufferMemory;
+    VkBuffer stagingBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
     //doesn't use faces  or FaceCount.  He used it for  mesh_setup_face_buffers.  Which I think does the same thin as this function (except it didn't sanity check for the pointers)
 
     if (!prim) {
@@ -245,6 +247,7 @@ void gf3d_mesh_primitive_create_vertex_buffers(MeshPrimitive* prim) {
                                                                             //this was INDEX...
     gf3d_buffer_create(bufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &prim->vertexBuffer, &prim->vertexBufferMemory);
+                                                // "View into it",  "Memory address into it"
 
     //GPU side
     gf3d_buffer_copy(stagingBuffer, prim->vertexBuffer, bufferSize);
@@ -396,7 +399,6 @@ Mesh* gf3d_mesh_load_obj(const char* filename) {
         gf3d_mesh_free(mesh);
         return NULL;
     }
-
     primitive->objData = obj;
     // "convert the obj data into vertex and face buffers in vulkan"
     gf3d_mesh_primitive_create_vertex_buffers(primitive);
@@ -404,6 +406,9 @@ Mesh* gf3d_mesh_load_obj(const char* filename) {
 
     // IMPORTANT:   He mentioned that his parse for .obj files treats the whole thing as ONE primitive.  Hence why we don't (at this beginning stage) need to split anything into multiple prim's
     gfc_list_append(mesh->primitives, primitive); //append the primitive we just made to the mesh's list of primitives
+    
+    //We forgot this
+    gfc_line_cpy(mesh->filename, filename);
 
     return mesh;
 }
@@ -449,13 +454,12 @@ void gf3d_mesh_queue_render(Mesh* mesh, Pipeline* pipe, void* uboData, Texture* 
 
 
 // Figure out if using the camera is necessary for this function... (and if it is necessary figure out HOW TO TRANSLATE,, WHICH matrix...)
-void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* texture) {
+void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* texture, GFC_Vector3D lightPos, GFC_Color lightColor) {
     MeshUBO ubo = { 0 };
 
     if (!mesh) return;
-
     gfc_matrix4_copy(ubo.model, modelMat);
-    gf3d_vgraphics_get_view(&ubo.view);     //Upon initialization,  vgraphics.c does this FOR us
+    gf3d_vgraphics_get_view(&ubo.view);     //Upon initialization,  vgraphics.c does this FOR us   oh .  wait.. wait it's just initialized as the identity matrix
     gf3d_vgraphics_get_projection_matrix(&ubo.proj);
 
     // Gonna try this out instead of the camera tbh lmfao
@@ -465,9 +469,10 @@ void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* te
     //ubo.camera = camera_get_position();
 
     ubo.color = gfc_color_to_vector4f(mod);
-    //shit...  smth smth camera
-    //GFC_Vector4D camera;
-    //gfc_matrix4_make_translation(GFC_Matrix4 out,GFC_Vector3D move)(ubo.view, camera);
+    ubo.lightColor = gfc_color_to_vector4f(lightColor);
+
+    ubo.lightPos = gfc_vector3dw(lightPos, 1.0);
+    ubo.camera = gfc_vector3dw(gf3d_camera_get_position(), 1.0);
 
     gf3d_mesh_queue_render(mesh, mesh_manager.pipe, &ubo, texture);
     //slog("Rendering with ubo model: %f %f %f %f",ubo.model[0][0], ubo.model[1][1], ubo.model[2][2], ubo.model[3][3]);
