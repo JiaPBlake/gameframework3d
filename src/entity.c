@@ -116,6 +116,17 @@ void entity_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
 		lightColor); //The light position and light color will need to be provided in the draw_ALL call
 }
 
+
+//WORLD COLLLISION:
+	//which means entity now needs to know what World is.
+Uint8 entity_get_floor_position(Entity* entity, World *world, GFC_Vector3D *contactPoint)
+{
+
+
+}
+
+
+
 /**
  * @brief: Draw all the entities in the system  (J note:  I want to have a _toBeDrawn flag, I think.. perhaps that would be nice?)
 */

@@ -40,7 +40,7 @@ void main()
 
     //normals
     normalMatrix = transpose(inverse(mat3(ubo.model)));
-    outNormal = normalize(inNormal * normalMatrix);
+    outNormal = normalize(normalMatrix * inNormal);
 
     //pass throughs
     colorMod = ubo.color;

@@ -21,6 +21,11 @@ typedef struct
     Uint32                  chain_length;     /**<length of swap chain*/
     VkDevice                device;           /**<logical vulkan device*/
     Pipeline               *pipe;             /**<the pipeline associated with sprite rendering*/
+    
+    //J add:  Oct 14 (SKY PIPELINE!
+    Pipeline               *sky_pipe;
+    
+    
     VkVertexInputAttributeDescription   attributeDescriptions[MESH_ATTRIBUTE_COUNT];  //The attributes of the Vertext:  Position, UV, and Normal
     VkVertexInputBindingDescription     bindingDescription;
 
@@ -68,6 +73,13 @@ void gf3d_mesh_manager_close()
     {
         gf3d_pipeline_free(mesh_manager.pipe);
     }
+
+    if (mesh_manager.sky_pipe)
+    {
+        gf3d_pipeline_free(mesh_manager.sky_pipe);
+    }
+
+
     // Texture
     // Just free() it. Don't delete() it.   The texture manager takes care of deleting_all textures on exit
     if (mesh_manager.defaultTexture) {
@@ -134,6 +146,22 @@ void gf3d_mesh_init(Uint32 mesh_max)
     if(__DEBUG) slog("We have just passed the Logical device get_default() function");
 
     gf3d_mesh_get_attribute_descriptions(&count);
+    
+    
+    //Creating Pipelines.  (ORDER MATTERS).   My sky goes first
+    mesh_manager.sky_pipe = gf3d_pipeline_create_from_config(
+        gf3d_vgraphics_get_default_logical_device(),
+        "config/sky_pipeline.cfg",  // AHH  aha! is this model_pipeline ??
+        gf3d_vgraphics_get_view_extent(),
+        mesh_max,   //highkey we could change this to 1.
+        gf3d_mesh_get_bind_description(),           //these two are pretty much the same.  Wanna use the same mesh data to render it (we just so happen to NOT be using the Normals)
+        gf3d_mesh_get_attribute_descriptions(NULL),
+        count,
+        sizeof(SkyUBO),  //Size of my UBO
+        VK_INDEX_TYPE_UINT16  // This needs to match the size of our Face (structure) -- as declared in mesh.h  hence why it's UINT16.  IF we have very larg emodels we might need Uint32
+    );
+    
+    
     // TO BE FREED:
     mesh_manager.pipe = gf3d_pipeline_create_from_config(
         gf3d_vgraphics_get_default_logical_device(),
@@ -475,6 +503,35 @@ void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* te
     ubo.camera = gfc_vector3dw(gf3d_camera_get_position(), 1.0);
 
     gf3d_mesh_queue_render(mesh, mesh_manager.pipe, &ubo, texture);
+    //slog("Rendering with ubo model: %f %f %f %f",ubo.model[0][0], ubo.model[1][1], ubo.model[2][2], ubo.model[3][3]);
+}
+
+
+// up to date
+//Mesh sky draw  - basically the same thing, but with less stuff going on. And we call queue_render with the .SKY_pipe,  not just .pipe
+void gf3d_mesh_sky_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* texture) {
+    SkyUBO ubo = { 0 };
+
+    if (!mesh) return;
+    gfc_matrix4_copy(ubo.model, modelMat);
+
+    gf3d_vgraphics_get_view(&ubo.view);     //Upon initialization,  vgraphics.c does this FOR us   oh .  wait.. wait it's just initialized as the identity matrix
+    //bunch of matrix shit MIGHTT go here.  lol he just deleted it
+    ubo.view[0][3] = 0;
+    ubo.view[1][3] = 0;
+    ubo.view[2][3] = 0; // The far 3rd
+    ubo.view[3][0] = 0;
+    ubo.view[3][1] = 0;
+    ubo.view[3][2] = 0; //and the bottom 3rd
+
+    // the CAMERA can't move.  it's not that the model can't move  
+    gf3d_vgraphics_get_projection_matrix(&ubo.proj);
+
+
+    ubo.color = gfc_color_to_vector4f(mod);
+   
+    // SINCE, thankfully the way we wrote all our draw calls:  We pass the pipeline we want to render with to this function:
+    gf3d_mesh_queue_render(mesh, mesh_manager.sky_pipe, &ubo, texture);
     //slog("Rendering with ubo model: %f %f %f %f",ubo.model[0][0], ubo.model[1][1], ubo.model[2][2], ubo.model[3][3]);
 }
 

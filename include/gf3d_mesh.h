@@ -16,6 +16,16 @@
 //forward declaration:
 typedef struct ObjData_S ObjData;
 
+//SKY UBO !   Alignment shoud be could  since we have 4
+typedef struct
+{
+    GFC_Matrix4     model;
+    GFC_Matrix4     view;
+    GFC_Matrix4     proj;
+    GFC_Vector4D    color;
+
+}SkyUBO;
+
 //absolute basics of the mesh information sent to the graphics card
 typedef struct
 {
@@ -93,6 +103,16 @@ Mesh *gf3d_mesh_load_obj(const char *filename);
  * @param lightPos - what color the light projects
  */
 void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* texture, GFC_Vector3D lightPos, GFC_Color lightColor);
+
+
+/**
+ * @brief draw a mesh - sky box specifically - given the parameters
+ * @param mesh - pointer to the mesh to draw
+ * @param modelMat - the Model Matrix to use
+ * @param mod - color mod (optional -- use GFC_COLOR_WHITE for no change)
+ * @param texture - Optional. If not provided, will use the default texture
+ */
+void gf3d_mesh_sky_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* texture);
 
 /**
  * @brief allocate a zero initialized mesh primitive

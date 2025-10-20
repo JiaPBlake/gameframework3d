@@ -8,6 +8,8 @@
 
 #include "gf3d_mesh.h"
 
+#include "world.h" //For the sake of collission:  get_floor_position()
+
 //entity time
 
 

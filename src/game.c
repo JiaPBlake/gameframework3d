@@ -26,6 +26,9 @@
 #include "entity.h"
 #include "monster.h"
 
+//J add: Week 7 - Oct 16
+//#include "world.h"
+
 extern int __DEBUG;
 
 static int _done = 0;
@@ -46,8 +49,8 @@ int main(int argc,char *argv[])
     //local variables
     //Sprite *bg;
     //J add:
-    //Mesh* mesh;
-    //Texture* texture;
+    Mesh* mesh;
+    Texture* texture;
     GFC_Vector3D cam = { 0, 50, 0 };
     GFC_Matrix4 id, dinoM;
     float theta = 0;
@@ -57,6 +60,11 @@ int main(int argc,char *argv[])
     //Monster Spawn:
     int i;
     //Entity* testMonster;
+
+    //World:
+    //World* world;
+
+
 
     //initializtion    
     parse_arguments(argc,argv);
@@ -88,11 +96,31 @@ int main(int argc,char *argv[])
     gfc_matrix4_identity(id);
 
     gf3d_camera_look_at(gfc_vector3d(0, 0, 0), &cam);
+    //he has a camera_entity_spawn(cam, gf3d_camera_get_rotation()) function here
 
     //monster_spawn() here.  Just spawn a bunch of agumon with random colors
-    for(i = 0; i < 50; i++) {        
+    for(i = 0; i < 2; i++) {        
         monster_spawn(gfc_vector3d(gfc_crandom() * 50, gfc_crandom() * 50, gfc_crandom() * 50), gfc_color(gfc_random(), gfc_random(), gfc_random(), 1));
     }
+
+
+    // To try and get the sky pipeline on the screen:
+    //actually we don't need this fancy big matrix,  the ID should work
+    /*gfc_matrix4_from_vectors(
+        modelMat,
+        gfc_vector3d(0, 0, 0),
+        gfc_vector3d(0, 0, 0),
+        gfc_vector3d(1000, 1000, 1000)
+    );*/
+
+    // More Skybox variable initialization:
+    mesh = gf3d_mesh_load_obj("models/sky/sky.obj");
+    texture = gf3d_texture_load("models/sky/sky.png");
+
+
+
+    //world = world_load(filenameHere);
+
     slog("Beginning game loop");
     // main game loop    
     while(!_done)
@@ -113,8 +141,13 @@ int main(int argc,char *argv[])
         // do NOT do ANYYY updates between render_start()  and render_end().
         gf3d_vgraphics_render_start();
                 //3D draws
+            gf3d_mesh_sky_draw(mesh, id, GFC_COLOR_WHITE, texture);
+            //world after the sky, before the entities.  But it doesn't really matter because the pipelines are submitted in the correct order
+            
             //gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED);
-            entity_system_draw_all(lightPos, GFC_COLOR_WHITE);
+
+
+                entity_system_draw_all(lightPos, GFC_COLOR_WHITE);
 
                 //2D draws
                 //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0));
@@ -130,9 +163,12 @@ int main(int argc,char *argv[])
     vkDeviceWaitIdle(gf3d_vgraphics_get_default_logical_device());    
     //cleanup
     slog("gf3d program end");
-    //gf3d_mesh_free(mesh);
-    //gf3d_texture_free(texture);
+    gf3d_mesh_free(mesh);
+    gf3d_texture_free(texture);
     //entity_free(testMonster);
+
+    //world_free(world);
+
     exit(0);
     slog_sync();
     return 0;
