@@ -27,7 +27,10 @@
 #include "monster.h"
 
 //J add: Week 7 - Oct 16
-//#include "world.h"
+#include "world.h"
+#include "camera_entity.h"
+//Testing player:
+#include "player.h"
 
 extern int __DEBUG;
 
@@ -43,7 +46,7 @@ void exitGame()
     _done = 1;
 }
 
-
+// Positive Axis are  Left, OUT of the screen, Up
 int main(int argc,char *argv[])
 {
     //local variables
@@ -51,7 +54,7 @@ int main(int argc,char *argv[])
     //J add:
     Mesh* mesh;
     Texture* texture;
-    GFC_Vector3D cam = { 0, 50, 0 };
+    GFC_Vector3D cam = { 0, 100, 15 };
     GFC_Matrix4 id, dinoM;
     float theta = 0;
     // I literally have no intrinsic hold on these directions other than z.... +Z is FROM below me
@@ -59,19 +62,23 @@ int main(int argc,char *argv[])
 
     //Monster Spawn:
     int i;
-    //Entity* testMonster;
+    Entity* testMonster;
+    Entity* testMonster2 = {0};
 
     //World:
-    //World* world;
+    World* world;
+    GFC_Vector3D contact;
 
-
+    //Player:   I wanna test player
+    Entity *player;
 
     //initializtion    
     parse_arguments(argc,argv);
     init_logger("gf3d.log",0);  //JNote: if you change that 0 -> 1, that means it will not delete the Log file anytime you run it new!
     slog("gf3d begin");
     //gfc init
-    gfc_input_init("config/input.cfg");
+    gfc_input_init("config/my_input.cfg");
+    slog("Config initialized");
     gfc_config_def_init();
     //gf3d init         here's where we get to Vulkan
     gf3d_vgraphics_init("config/setup.cfg");
@@ -90,36 +97,32 @@ int main(int argc,char *argv[])
     //J add:
     //mesh = gf3d_mesh_load_obj("models/dino/dino.obj");
     // Entity (Monster) spawn test:   works!! and it is indeed blue :o
-    //testMonster = monster_spawn(gfc_vector3d(0,0,0), GFC_COLOR_BLUE);
+    testMonster = monster_spawn_test(gfc_vector3d(0,0,0), GFC_COLOR_BLUE);
     //slog("Dino mesh loaded");
     //texture = gf3d_texture_load("models/dino/dino.png");
     gfc_matrix4_identity(id);
 
-    gf3d_camera_look_at(gfc_vector3d(0, 0, 0), &cam);
-    //he has a camera_entity_spawn(cam, gf3d_camera_get_rotation()) function here
+    //gf3d_camera_look_at(gfc_vector3d(0, 0, 0), &cam);
+    //camera_entity_spawn(cam, testMonster);
+    slog("Test Monster's position is x: %f, x: %f, z: %f", testMonster->position.x, testMonster->position.y, testMonster->position.z);
 
     //monster_spawn() here.  Just spawn a bunch of agumon with random colors
     for(i = 0; i < 2; i++) {        
-        monster_spawn(gfc_vector3d(gfc_crandom() * 50, gfc_crandom() * 50, gfc_crandom() * 50), gfc_color(gfc_random(), gfc_random(), gfc_random(), 1));
+        monster_spawn_test(gfc_vector3d(gfc_crandom() * 50, gfc_crandom() * 50, gfc_crandom() * 50), gfc_color(gfc_random(), gfc_random(), gfc_random(), 1));
     }
 
-
-    // To try and get the sky pipeline on the screen:
-    //actually we don't need this fancy big matrix,  the ID should work
-    /*gfc_matrix4_from_vectors(
-        modelMat,
-        gfc_vector3d(0, 0, 0),
-        gfc_vector3d(0, 0, 0),
-        gfc_vector3d(1000, 1000, 1000)
-    );*/
-
+    //Testing my player. Spawn it first (add it to the massive list of entities so that I can draw it)
+    player = player_new_entity_test();
+    slog("Game loaded player. With name %s",player->name);
+    //camera_entity_spawn(player);      //I am instead going to call this IN the player new function
     // More Skybox variable initialization:
     mesh = gf3d_mesh_load_obj("models/sky/sky.obj");
     texture = gf3d_texture_load("models/sky/sky.png");
+    slog("Skybox Mesh & Texture loaded");
 
+    world = world_load("defs/terrain.def");
 
-
-    //world = world_load(filenameHere);
+    monster_spawn(testMonster2, "defs/enemy_tracker.def");
 
     slog("Beginning game loop");
     // main game loop    
@@ -135,16 +138,20 @@ int main(int argc,char *argv[])
         entity_system_think_all();
         entity_system_update_all();
 
+        //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
+        //slog("Contact at a y value of: %f",contact.y);
         //camera updaes
         gf3d_camera_update_view();
+
 
         // do NOT do ANYYY updates between render_start()  and render_end().
         gf3d_vgraphics_render_start();
                 //3D draws
             gf3d_mesh_sky_draw(mesh, id, GFC_COLOR_WHITE, texture);
             //world after the sky, before the entities.  But it doesn't really matter because the pipelines are submitted in the correct order
-            
-            //gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED);
+            world_draw(world);
+
+            gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED);
 
 
                 entity_system_draw_all(lightPos, GFC_COLOR_WHITE);
@@ -165,9 +172,11 @@ int main(int argc,char *argv[])
     slog("gf3d program end");
     gf3d_mesh_free(mesh);
     gf3d_texture_free(texture);
-    //entity_free(testMonster);
+    entity_free(testMonster);
 
-    //world_free(world);
+    world_free(world);
+    entity_free(player);
+    entity_free(testMonster2);
 
     exit(0);
     slog_sync();

@@ -1,0 +1,23 @@
+{
+	"name": "player",
+	"mesh": "models/dino/dino.obj",
+	"texture": "models/dino/dino.png",
+	"origin": [ 0, 0, -5 ],
+	"boundingBox":
+	{
+		"m": [ -7, -7, -2 ],
+		"s": [ 7, 7, 5 ]
+	},
+	"color": [ 47, 10, 107, 255 ],
+
+	"spawn_position": [ 40, 50, 10 ],
+	"spawn_rotation": [0, 0, 0],
+	"spawn_scale": [ 1, 1, 1 ],
+
+	"health":  1000,
+	"max_speed": 10,
+	"velocity": [ 3, 3, 0 ],
+	"max_downward_acceleration": 2,
+	"acceleration": [ -3, 4.5 ],
+
+}

@@ -168,8 +168,8 @@ void gf3d_mesh_init(Uint32 mesh_max)
         "config/model_pipeline.cfg",  // AHH  aha! is this model_pipeline ??
         gf3d_vgraphics_get_view_extent(),
         mesh_max,
-        gf3d_mesh_get_bind_description(),
-        gf3d_mesh_get_attribute_descriptions(NULL),
+        &mesh_manager.bindingDescription,
+        mesh_manager.attributeDescriptions,
         count,
         sizeof(MeshUBO),  //MeshUBO
         VK_INDEX_TYPE_UINT16  // This needs to match the size of our Face (structure) -- as declared in mesh.h  hence why it's UINT16.  IF we have very larg emodels we might need Uint32
@@ -187,9 +187,7 @@ void gf3d_mesh_init(Uint32 mesh_max)
 // Allocates,  as in MALLOCS !! so [the MeshPrimitive pointer that's returned ITSELF] MUST be freed.
 MeshPrimitive* gf3d_mesh_primitive_new() {
     MeshPrimitive *out = NULL;
-    slog("In Mesh Primitive New");
     out = gfc_allocate_array(sizeof(MeshPrimitive), 1);
-    slog("Memory was allocated");
     return out;
 }
 
@@ -419,7 +417,6 @@ Mesh* gf3d_mesh_load_obj(const char* filename) {
         return NULL;
     }
     gfc_line_cpy(mesh->filename, filename);
-    slog("The filename of the mesh is: %s",mesh->filename);
     primitive = gf3d_mesh_primitive_new();
     if (!primitive) {
         slog("Failed to allocate a mesh primitive for file %s",filename);
@@ -437,6 +434,8 @@ Mesh* gf3d_mesh_load_obj(const char* filename) {
     
     //We forgot this
     gfc_line_cpy(mesh->filename, filename);
+
+    if(__DEBUG) slog("The Mesh with the filename '%s' has been loaded", mesh->filename);
 
     return mesh;
 }
@@ -456,6 +455,7 @@ void gf3d_mesh_primitive_queue_render(MeshPrimitive* prim, Pipeline* pipe, void*
     if ((!prim) || (!pipe) || (!uboData)) return;
 
     if (!texture) texture = mesh_manager.defaultTexture;
+    if (texture == NULL) slog("The texture is NULL");
     gf3d_pipeline_queue_render(
         pipe,
         prim->vertexBuffer,
@@ -475,7 +475,6 @@ void gf3d_mesh_queue_render(Mesh* mesh, Pipeline* pipe, void* uboData, Texture* 
     for (i = 0; i < c; i++) {
         prim = gfc_list_nth(mesh->primitives, i);
         if (!prim) continue;
-
         gf3d_mesh_primitive_queue_render(prim, pipe, uboData, texture);
     }
 }
@@ -493,8 +492,6 @@ void gf3d_mesh_draw(Mesh* mesh, GFC_Matrix4 modelMat, GFC_Color mod, Texture* te
     // Gonna try this out instead of the camera tbh lmfao
     //gfc_matrix4_make_translation(ubo.model, gfc_vector3d(-5, 0, -5));
 
-    // DON'T NEED THIS YET.  but we might later today -- Tues. Sept 30
-    //ubo.camera = camera_get_position();
 
     ubo.color = gfc_color_to_vector4f(mod);
     ubo.lightColor = gfc_color_to_vector4f(lightColor);

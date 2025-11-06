@@ -47,7 +47,7 @@ typedef struct
     GFC_Vector2D texel;
 }Vertex;
 
-typedef struct
+typedef struct //J note: A COLLECTION OF 3 INDEX OFFSETS.  verts[] is an array of OFFSETS.  Offsets that I will use to index into.. wherever my Vertex structes are stored
 {
     Uint16  verts[3]; // J note: He's talking about how he eventually hit this limit. For now we're going to keep it 16 bc a lot of the data we're going to be dealing with will be in 16 bit
 }Face;

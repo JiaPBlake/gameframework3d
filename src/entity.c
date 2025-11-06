@@ -1,6 +1,11 @@
 #include "simple_logger.h"
 
+#include "gfc_config.h"
+
 #include "entity.h"
+#include "world.h"
+
+extern int __DEBUG;
 
 typedef struct {
 	Entity* entity_list;
@@ -9,11 +14,12 @@ typedef struct {
 }EntitySystem;
 
 static EntitySystem entity_system = { 0 };
-
+static World* theWorld;
 
 // Forward declaration of clean-up related functions
 void entity_system_close();
 void entity_think(Entity* ent);
+void entity_configure(Entity* self, SJson* json);
 
 Entity* entity_new() {
 	int i;
@@ -29,6 +35,8 @@ Entity* entity_new() {
 
 				//Newly added Week 6 - Oct 9
 				entity_system.entity_list[i].doGenericUpdate = 0; //1 as in do NOT update
+				//Draw function that is not yet implemented as of Week 8 -- Oct 23, but.. might as well assign it now
+				entity_system.entity_list[i].draw = entity_draw;
 
 				return &entity_system.entity_list[i];
 			}
@@ -41,6 +49,9 @@ Entity* entity_new() {
 void entity_free(Entity* ent) {
 	if (!ent) return;
 
+	if (ent->name) slog("Entity with name: '%s' is about to be freed", ent->name); 
+	if (ent->data_free) ent->data_free(ent);  //IF I have a free function (for my internal data).
+
 	//Free the MESH
 	if (ent->mesh) {
 		gf3d_mesh_free(ent->mesh);
@@ -52,7 +63,7 @@ void entity_free(Entity* ent) {
 
 	//free the ent itself
 	memset(ent, 0, sizeof(Entity));
-
+	slog("Entity freed");
 }
 
 void entity_system_close() {
@@ -96,9 +107,210 @@ void entity_system_init(Uint32 max_ents) {
 
 }
 
+// ----------------------
+//		CONFIGURATION
+
+void entity_configure(Entity* self, SJson* json) {
+	if ((!self) || (!json)) return;
+	GFC_Vector3D vec = { 0 };
+	int health;
+	SJson* config = {0};
+
+	//Let's get started .
+	char* ent_name = sj_object_get_string(json, "name");
+	if (ent_name) {
+		gfc_line_cpy(self->name, ent_name);  //Copy A into B  and make sure it's not longer than the length of a Line.
+		//slog("Name copied: %s",ent_name);
+	}
+
+	sj_object_get_int(json, "health", &health);
+	self->health = health;
+	/*if (self->team & ETT_monsters && self->health <= 0) {
+		slog("We have a monster with no health.. that's a nono.");
+	}*/
+
+	const char* filename = NULL;
+	filename = sj_object_get_string(json, "mesh");
+	if (filename) { //if it has a mesh
+		self->mesh = gf3d_mesh_load_obj(filename);
+		if (!self->mesh) { slog("Mesh did not load for Entity %s from obj file: %s", self->name, filename); }
+	
+		// Learn Blender more before you attempt to set the center... Which.. isn't even defined in the Header file yet - precisely because I don't know how to handle it
+		//self->center = gfc_vector2d(sp_sz.x * 0.5, sp_sz.y * 0.5);
+		// oh .  Well, that's why I made the "origin" key, buttt still. double check
+		sj_object_get_vector3d(json, "origin", &vec);
+		self->drawOffset = vec;		//Where the origin is like..   .. :|  honestly, I'm not sure yet. Because I haven't worked with Blender much at all.
+		if (__DEBUG) slog("Origin:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
+
+		//By god, there's a gfc_box_from_config function.
+		config = sj_object_get_value(json, "boundingBox");  //to ensure that the Json file I'm parsing IS the world object,, as I titled it in the terrain.def file
+		if (!config) {
+			slog("Failed to find 'box' object in the given def file. Entity %s will have no bounds", self->name);
+		}
+		//  DO NOT !! Free 'config'.  Freeing this causes the overall json to be un-freeable, because a portion of the json is gone once you free `config`.
+
+		self->bounds = gfc_box_from_config(config);
+		slog("The Entity `%s`'s boundd have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
+
+	}
+	filename = NULL; //reset it highkey. Just in case
+	filename = sj_object_get_string(json, "texture");
+	if (filename) { //if it has a texture
+		self->texture = gf3d_texture_load(filename);
+		if (!self->texture) { slog("Texture did not load for Entity %s from png file: %s", self->name, filename); }
+	
+		self->color = sj_object_get_color(json, "color");
+		if (__DEBUG) slog("Entity '%s' configured with Red: %f", self->name, self->color.r);
+
+	}
+
+	//  !!! I am keeping this line here (copied from my 2D code) because it could be a good idea..
+	// Since eventually we're going to want to work with MODELS..
+//self->sprite = gf2d_sprite_load_all(filename, (Uint32)sp_sz.x, (Uint32)sp_sz.y, framesPerLine,0);
+	// Then, perhaps I would like to load the Model here, after getting the Mesh and Texture data..?
+
+
+	/*GFC_Vector3D boundStart; //Save the 3D vector that represents the Box's  x,y,z.
+	GFC_Vector3D boundLWH; //Save the 3D vector that represents the Box's  x,y,z.
+	sj_object_get_vector4d(json, "boundBoxCorner", &boundStart);
+	sj_object_get_vector4d(json, "boundBoxCorner", &boundStart);*/
+	
+	
+	
+	sj_object_get_vector3d(json, "spawn_position", &vec);
+	self->position = vec;
+	if (__DEBUG) slog("Position:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
+
+	sj_object_get_vector3d(json, "spawn_rotation", &vec);
+	self->rotation = vec;
+	if (__DEBUG) slog("Spawn rotation:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
+
+	sj_object_get_vector3d(json, "spawn_scale", &vec);
+	self->scale = vec;
+	if (__DEBUG) slog("Spawn Scale:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
+
+	sj_object_get_float(json, "max_speed", &self->maxSpeed);
+	sj_object_get_float(json, "max_downward_acceleration", &self->maxDownwardAccel);
+
+	/*sj_object_get_vector2d(json, "velocity", &vec);
+	self->velocity = vec;
+	gfc_vector2d_normalize(&self->velocity);*/
+
+	/*GFC_Vector2D speedMax = { 0 };
+	sj_object_get_vector2d(json, "speed_Max", &speedMax);
+	if (speedMax.x) {
+		self->speedMax = speedMax;
+	}
+
+	// Just.. don't normalize this vector. I don't want that, I'm not here for direction, I need magnitude
+	GFC_Vector2D accel = { 0 };
+	sj_object_get_vector2d(json, "acceleration", &accel);
+	if (accel.y != 0) {
+		//gfc_vector2d_copy(self->acceleration, (*accel));
+		self->acceleration = accel;
+		//slog("Acceleration in the y direction for this entity: %s is: %f",self->name, accel.y);
+		//gfc_vector2d_normalize(&self->acceleration);
+	}*/
+	/*float accel;  //highkey dk why this was here. probably an artifact of old thinking
+	sj_object_get_float(json, "acceleration", &accel);
+	if (accel) {
+		self->acceleration.y = accel;
+		slog("Acceleration in the y direction for this entity: %s is: %f", self->name, self->acceleration.y);
+	}*/
+
+	/*
+	int health;
+	sj_object_get_int(json, "health", &health);
+	self->health = health;
+	if (self->team & ETT_monsters && self->health <= 0) {
+		slog("We have a monster with no health.. that's a nono.");
+	}
+	self->firstCombat = 0;
+	*/
+
+	self->drawBounds = 0;
+	//GenericUpdate is set to 0 upon entity creation.
+}
+
+
+void entity_configure_from_file(Entity* self, const char* filename) {
+	SJson* json;
+	if (!self) return;
+	json = sj_load(filename);
+	if (!json) return;
+	entity_configure(self, json);
+	// ... :|  why is sj_free breaking my code
+	sj_free(json);
+}
+
+
+// I... copied this from my 2D file by accident, and so I think it's very much not all here.
+//This might highkey be useful, depending on how I implement collision.  If I implement ALL collisions to prevent clipping, a.k.a I can stand on my enemies. This might come in handy for my skeleton
+/*
+int entity_layer_check(Entity* self, EntityCollisionLayers layer) {
+	if (!self) return;
+
+	return self->layer & layer; //will return True  IF and only IF the layer is true
+}
+
+void entity_set_collision_layer(Entity* self, EntityCollisionLayers layer) {
+	if (!self) return;
+
+	self->layer |= layer; //turn the Layer on.
+}
+
+void entity_remove_collision_layer(Entity* self, EntityCollisionLayers layer) {
+	if (!self) return;
+
+	self->layer &= ~layer; //turn the Layer['s SPECIFIC BIT] off.
+*/
+
+
+
+
+
+void entity_system_set_world() {
+	theWorld = get_world();
+}
+
+// -------------------
+
+//You only shadow cast from ONE light, given a region.
+/*void entity_draw_shadow(Entity* ent) {
+	GFC_Vector3D drawPosition;
+	GFC_Matrix4 modelMat = { 0 };
+	
+	if ((!ent) || (!ent->drawShadow)) return;
+
+	gfc_vector3d_copy(drawPosition, ent->position); // squishing down to damn near zero,  but not zero exactly
+	drawPosition.z += 0.1;  //Just pull the shadow up a fragment.
+
+	gfc_matrix4_from_vectors(
+		modelMat,//drawPosition is going to be slightly different.
+		drawPosition,
+		ent->rotation,
+		gfc_vector3d(ent->scale.x, ent->scale.x, 0.01) //scale is taking the agumon and SQUISHING him flat
+	); //same as below
+
+	gf3d_Mesh_draw( //same as before BUT
+
+
+		gfc_color(0, 0, 0, 180), // color will be all black,  and somewhat transparent
+		//texture doesn't mayyer. it's 
+		gfc_vector3d(0,0,0),
+	gfc_color( 0, 0,0 0 ) //light color doesn't matter
+	); 
+
+}
+*/
+
+
 // Remember.  Passing an array data point around is ESSENTIALLY a pointer.  and since matrices are just 2d arrays,,,!!
 void entity_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
 	GFC_Matrix4 modelMat;
+	//GFC_Vector3D startingCorner;
+	//GFC_Vector3D endOfEdge;
+	//GFC_Edge3D xEdge;
 	if (!ent) return;
 
 	gfc_matrix4_from_vectors(
@@ -114,18 +326,17 @@ void entity_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
 		ent->texture,
 		lightPos,
 		lightColor); //The light position and light color will need to be provided in the draw_ALL call
+
+
+	//MANNN FUCK IT BRO!! I don't even want to get into DRAWING a line :|
+	/*if (ent->drawBounds) {
+		startingCorner = gfc_vector3d(ent->bounds.x, ent->bounds.y, ent->bounds.z);
+		endOfEdge = gfc_vector3d(ent->bounds.x + ent->bounds.h, ent->bounds.y, ent->bounds.z);
+		xEdge = gfc_edge3d_from_vectors(startingCorner, endOfEdge);
+	}*/
+
+
 }
-
-
-//WORLD COLLLISION:
-	//which means entity now needs to know what World is.
-Uint8 entity_get_floor_position(Entity* entity, World *world, GFC_Vector3D *contactPoint)
-{
-
-
-}
-
-
 
 /**
  * @brief: Draw all the entities in the system  (J note:  I want to have a _toBeDrawn flag, I think.. perhaps that would be nice?)
@@ -161,13 +372,40 @@ void entity_system_think_all() {
 }
 
 
+//WORLD COLLLISION:
+	//which means entity now needs to know what World is.
+Uint8 entity_get_floor_position(Entity* ent, World* world, GFC_Vector3D* contactPoint)
+{
+	GFC_Vector3D up, down;  //Yup, 
+	up = gfc_vector3d(ent->position.x, ent->position.y, ent->bounds.d);
+
+	//up = gfc_vector3d( ent->bounds.x );
+	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, -5));
+	//  :|  on my life this shit is NOT tracking the world .  it's bc it's using the BLENDER Model's translation:  @z = 0.05
+	if (world_edge_test(world, up, down, contactPoint)) {
+		//So, the world edge test always returns a z coordinate of 0.05  'cause that's just how my World was built.  Now I need to DO something with it :D
+		return 1;
+	}
+	return 0;
+}
+
 void entity_update(Entity* ent) {
 	if (!ent) return;
 	if (!ent->update) return;
+	GFC_Vector3D floorPos;
 
 	//all the generic update
 	if (ent->doGenericUpdate) {
-		gfc_vector3d_add(ent->position, ent->position, ent->velocity);
+		//Test to see if my next position would work
+		//gfc_vector3d_add(nextStep, ent->position, ent->velocity);
+		if (entity_get_floor_position(ent, get_world(), &floorPos)) {
+			slog("Colliding. Setting my z position");
+			ent->position.z = ent->position.z - floorPos.z + 2;
+			
+			//HUZZAH !!!  I HAVE ACHIEVED FLOOR POSITION
+
+		}
+		//gfc_vector3d_add(ent->position, ent->position, ent->velocity);
 	}
 
 	ent->update(ent); //CALL it's specific think function

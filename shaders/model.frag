@@ -24,7 +24,7 @@ void main()
     //outColor = texColor * colorMod;
 
     // Post entity system creation, we use:
-    outColor.xyz = texColor.xyz * colorMod.xyz + (texColor.xyz * max(0.0, dot(-lightDir, inNormal) ));
+    outColor.xyz = texColor.xyz * colorMod.xyz + (texColor.xyz * max(0.0, dot(-lightDir, inNormal) )); // This dot product might be the one that's wrong. I think it's lightDir, inNormal, but idk if it's supposed to be negative..
     outColor.w = texColor.w * colorMod.w;
     
     

@@ -1,14 +1,75 @@
 #include "simple_logger.h"
 #include "gfc_text.h"
 
+#include "player.h"
 #include "monster.h"
+/*typedef enum {
+	MS_Idle,
+	MS_Patrol,
+	MS_Hunt,
+	MS_Attack,
+	MS_MAX
+}MonsterStates; //In class demo of Monster States. Instead of States, I'll be using this to implement my Types*/
+
+typedef enum {
+	MT_None = 0,
+	MT_Mover = 1,
+	MT_Projectile = 2,
+	MT_Tracker = 4,
+	
+	MT_MAX
+}MonsterType; //dk if they should be bit flags tho
 
 
-void monster_think(Entity* self);
+typedef struct {
+	GFC_List		*pathToPlayer; //list of world coordinates to the player  :0 woah
+	MonsterType		 monsterType;   //specific to the monster.  and NO ONE outside the Monster world needs to know what these are
+	GFC_Vector3D	 destination;
+
+	Entity			*playerRef;
+	//List of Attacking Moves		should be configured with configure_attack
+	//List of possible dialogue options
+
+}MonsterEntityData;
+
+void monster_data_free(Entity* self);
+void monster_set_type(Entity* self, MonsterType typeValue);
+
+void monster_think_generic(Entity* self);
+void monster_update_generic(Entity* self);
+
+void monster_think_mover(Entity* self);
+void monster_think_projectile(Entity* self);
+void monster_think_tracker(Entity* self);
+void monster_update_tracker(Entity* self);
 
 
-Entity* monster_spawn(GFC_Vector3D position, GFC_Color color) {
+void monster_configure(Entity* self, SJson* json);
+void monster_configure_behavior_functions(Entity* self);
+
+//Create the data upon spawn and SET the free function
+void monster_data_free(Entity *self) {
+	MonsterEntityData* data;
+	if ((!self) || (!self->data)) {
+		return;
+	}
+
+	data = self->data;
+
+	//Clean up the data here.
+	data->monsterType = 0;
+	if (data->pathToPlayer) {
+		gfc_list_delete(data->pathToPlayer);
+		slog("Monter's path to player has been freed");
+	}
+
+	free(data);  //free the pointer itself bc we malloc'ed it
+	self->data = NULL;
+}
+
+Entity* monster_spawn_test(GFC_Vector3D position, GFC_Color color) {
 	Entity* self;
+	MonsterEntityData *data;
 	self = entity_new();
 	if (!self) return;
 
@@ -23,19 +84,317 @@ Entity* monster_spawn(GFC_Vector3D position, GFC_Color color) {
 	self->velocity.z = gfc_crandom();
 
 
-	self->think = monster_think;
+	self->think = monster_think_generic;
+
+//	entity_get_floor_position(self, world_get_the(), self);
 
 	return self;
 }
 
 
-void monster_think(Entity* self) {
+void monster_set_type(Entity* self, MonsterType typeValue) {
+	MonsterEntityData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+	data->monsterType = typeValue;
+}
+
+void monster_spawn(Entity* self, const char* filename) {
+	SJson* json;
+	MonsterEntityData* data;
+
+	self = entity_new();
 	if (!self) return;
-	if (fabs(self->position.z) > 10) {
-		self->position.z = 0;
+	json = sj_load(filename);
+	if (!json) return;
+
+	data = gfc_allocate_array(sizeof(MonsterEntityData), 1);
+	if (!data) {
+		slog("Monster entity could not allocate any data");
 	}
-	self->rotation.z += 0.2;
+	data->playerRef = player_get_the();
+	
+	self->data = data;
+	self->data_free = monster_data_free;
+
+	self->think = monster_think_generic;
+	self->update = monster_update_generic;
+
+	monster_configure(self, json);
+	slog("Monster with name, '%s' fully configured", self->name);
+	if (!data->playerRef) {
+		slog("PLAYER REFERENCE FOR THE MONSTER, '%s' COULD NOT BE FOUND", self->name);
+	}
+
+	sj_free(json);
+
+}
+
+void monster_configure_behavior_functions(Entity* self) {
+	MonsterEntityData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+	slog("About to configure the monster's behavior functions");
+	//Else if because it can only have one think funciton..  I doubt I'm going to have any monsters with type 'all', but even if I do I shouldn't try to assign more than 1 think function
+	if ( data->monsterType & MT_Mover ) {
+		slog("Mover monster found: %s. Setting Think and Update", self->name);
+		
+		self->think = monster_think_mover;
+		//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
+
+	}
+	else if (data->monsterType & MT_Projectile ) {
+		slog("Projectile monster found: %s. Setting Think and Update", self->name);
+		
+		self->think = monster_think_projectile;
+
+		//slog("Entity %s's type is: %i", self->name, data->monsterType);
+		//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+	}
+	else if (data->monsterType & MT_Tracker ) {
+		slog("Tracking monster found: %s. Setting Think and Update", self->name);
+		
+		self->think = monster_think_tracker;
+		self->update = monster_update_tracker;
+	}
 }
 
 
+void monster_configure_mover(Entity* self) {
+	if (!self) return;
+	MonsterEntityData* data;
+	data = self->data;
+	if (!data) return;
+
+
+	//I definitely don't need to do this.  This was for stealth-related reasons.  So that ONLY if I saw the player. I would move to where they're at
+	/*data->pathToPlayer = gfc_list_new();
+	if (!data->pathToPlayer) {
+		slog("A new list for a monster's Path to Player could not be created");
+		return;
+	}*/
+
+
+
+}
+
+
+// This will call entity configure.  Passed INTO this function - presumably from spawn.c  wil be the appropriate Def file
+//   e.g: (self, "defs/enemy_mover.def");
+void monster_configure(Entity* self, SJson* json) {
+	if ((!self) || (!json)) return;
+	MonsterEntityData* data;
+	const char* ent_type = { 0 };
+	
+	entity_configure(self, json);
+	//slog("Entity configured. Back in monster");
+	data = self->data;
+	if (!data) return;
+
+
+//Determine entity's type
+	data->monsterType = MT_None;
+	//slog("Entity %s Configured to have type none",self->name);
+	ent_type = sj_object_get_string(json, "type");
+	if (ent_type) {
+		if (gfc_strlcmp(ent_type, "mover") == 0) {
+			slog("Mover monster found: %s. Assigning Type MOVER", self->name);
+			data->monsterType = MT_Mover;
+			//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
+
+		}
+		else if (gfc_strlcmp(ent_type, "projectile") == 0) {
+			//slog("Projectile monster found: %s", self->name);
+			data->monsterType = MT_Projectile;
+
+			//slog("Entity %s's type is: %i", self->name, data->monsterType);
+			//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+		}
+		else if (gfc_strlcmp(ent_type, "tracker") == 0) {
+			slog("Tracker monster found: %s. Assigning Type TRACKER", self->name);
+			data->monsterType = MT_Tracker;
+		}
+		//else if (gfc_strlcmp(ent_type, "item") == 0) {
+		//	//slog("Treasure entity found");
+		//	data->monsterType = MT_treasure;
+		//}
+		//else if (gfc_strlcmp(ent_type, "npc") == 0) {
+		//	//slog("Treasure entity found");
+		//	data->monsterType = MT_npc;
+		//}
+		//else if (gfc_strlcmp(ent_type, "all") == 0) {
+		//	slog("Alpha entity found");
+		//	data->monsterType = MT_Mover | MT_Projectile | MT_Tracker;
+
+		//}
+		//else if (gfc_strlcmp(ent_type, "test") == 0) {
+		//	slog("Test cave found");
+		//	data->monsterType = MT_test;
+
+		monster_configure_behavior_functions(self);
+		
+	}
+	else {
+		slog("Monster type could not be read from the json");
+	}
+
+}
+
+
+void monster_update_generic(Entity* self) {
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+}
+
+//and then his Update function is just the foor test.
+void monster_update_tracker(Entity* self) {
+	//I want my Floor monsters to just .  be on the floor and chase the player.  so I would call the entity_get_floor(world) function
+	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = {0};
+
+	data = self->data;
+	
+	gfc_vector3d_sub(destinationVector, data->destination, self->position);
+	if(gfc_vector3d_magnitude_squared(destinationVector) > 25 ){
+		gfc_vector3d_normalize(&destinationVector);
+		gfc_vector3d_scale(destinationVector, destinationVector, self->maxSpeed);
+		gfc_vector3d_add(self->position, self->position, destinationVector);
+	}
+	// Otherwise, dont' move anywhere
+}
+
+
+void monster_think_generic(Entity* self) {
+	MonsterEntityData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+
+	/*
+	if (move) {
+		gfc_vector3d_scale(cameraDir, cameraDir, move);
+		gfc_vector2d_add(self->velocity, self->velocity, cameraDir);
+	}
+
+	if ((self->velocity.x) || (self->velocity.y)) {
+		self->rotation.z = gfc_vector2d_angle(gfc_vector3dxy(self->velocity) ); //look in the direction I'm moving
+	}
+	*/
+
+}
+
+
+void monster_think_mover(Entity* self) {	
+
+}
+
+void monster_think_projectile(Entity* self) {
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+}
+
+void monster_think_tracker(Entity* self) {
+	MonsterEntityData* data;
+	data = self->data;
+	data->destination = data->playerRef->position;
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+}
+
 // eof
+
+
+/*
+Entity* monster_new_entity(GFC_Vector2D position, const char* defFile) //Now that I'm configuring the spawn.h file, I'm going to iterate through my list of Spawnable entities
+{															// and call this function providing the position to spawn it AND the DefFile to be used in Configuring this entity
+	Entity* self;
+	self = entity_new();  //create the new entity [spot in our total Entity List]. Where-in its _inuse flag will be set.
+	if (!self) {
+		slog("failed to spawn a new monster entity");
+		return NULL;
+	}
+
+
+	//Feb 24:   Then,  you would need to allocate the MonsterEntityData here   ANDDD CLEAN IT UP!!   Especially that GFC_List
+	MonsterEntityData* data;
+
+	self->layer = ECL_Entity;
+	self->team = ETT_monsters;
+	self->think = monster_think;  //Set my entity's Think function   TO the function we make in this file!
+	self->update = monster_update;
+
+	//Def file section
+	entity_configure_from_file(self, defFile);  //INSTEAD OF this Sprite loading bock underneath
+	//position override from the parameters:
+	if (position.x >= 0) { //if position is a negative vector, don't override, just use the one from the def file
+		//slog("Position override for Monster %s.  Should be at X position: %f",self->name, position.x);
+		gfc_vector2d_copy(self->position, position);
+	}
+	/*Calling Sprite hard-coded
+		self->velocity = gfc_vector2d(1, 0);
+		self->sprite = gf2d_sprite_load_all(
+			"images/fierce.png",  //change this picture to smth silly
+			214,
+			200,
+			1,		//this works :((  why no configure work
+			0
+		); //all the sprite info here
+
+		self->sprite = gf2d_sprite_load_all(
+			"images/enemy.png",  //change this picture to smth silly
+			300,
+			300,
+			1,
+			0
+		); //all the sprite info here
+		self->frame = 0;*
+
+
+	self->firstCombat = 1;
+	//Me trying to implement data with monsters...  (from all the stuff that was first introduced on Feb 24:
+	self->data_free = monster_data_free;   //set the data free function   (y'know.. once I make one)
+
+	/*data = gfc_allocate_array(sizeof(MonsterEntityData), 1);
+	if (data) {
+		data->monsterType = 1000;
+	}
+
+	self->data = data;*
+
+
+
+	return self;
+}
+
+
+
+void example_monster_think(Entity* self) {
+	//GFC_Vector2D screen;
+	//if (!self) return;			//if I no am, then can not think!
+
+	//if (self->position.x + self->bounds.x <= 0) self->velocity.x = 1;		//this was for when I had it bouncing back and forth on the screen
+	//if (self->position.x - self->bounds.x >= 1200) self->velocity.x = -1;
+	//gfc_vector2d_normalize(&self->velocity);
+	//gfc_vector2d_scale(self->velocity, self->velocity, 1);
+
+}
+
+void example_monster_update(Entity* self) {
+	/*gfc_vector2d_add(self->position, self->position, self->velocity);
+	if (self->position.x + self->bounds.x < 0) self->position.x = 0 - self->bounds.x;
+	if (self->position.y + self->bounds.y < 0) self->position.y = 0 - self->bounds.y;
+	if (self->position.x - self->bounds.x > 1200) self->position.x = 1200 + self->bounds.x;
+	if (self->position.y - self->bounds.y > 700) self->position.y = 700 + self->bounds.y;*/
+
+	//I was going to implement a special bounds check, so that each monster could be like.. 20 pixels IN the ground, but... nah it's way easier to just do it based on def file
+	//since each monster (1 dragon per domain btw)  will be especially placed into the map
+	/*GFC_Rect rect = { 0 };
+	GFC_Vector2D ground = { 0 };
+	gfc_rect_copy(rect, self->bounds); //copy our bounds rectangle into our new rect
+	gfc_vector2d_add(rect, rect, self->position); //ALL OF MY ENTITIES.  have their position determined with the camera offset included, because that's how I'm. DRAWING them.
+
+	if (world_test_shape(world_get_active(), gfc_shape_from_rect(rect))) { //my y position (taking into account my bounds) should be 614 compared to ground's 640
+		//slog("MY y position = %f",self->position.y);
+		ground = world_get_ground();
+		//slog("Ground y position = %f", ground.y);
+		self->position.y = ground.y + self->bounds.y;
+	}
+	*
+}
+*/

@@ -3,6 +3,8 @@
 
 #include "entity.h"
 
-Entity* monster_spawn(GFC_Vector3D position, GFC_Color color);
+Entity* monster_spawn_test(GFC_Vector3D position, GFC_Color color);
+
+void monster_spawn(Entity* self, const char* filename);
 
 #endif

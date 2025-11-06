@@ -23,8 +23,7 @@ void gf3d_camera_update_view() {
 	position.z = gf3d_camera.position.y;
 	gfc_matrix4_identity(gf3d_camera.cameraMat);
 
-	//Continue off from the 0:27 second video (3rd to last)
-	gfc_vector3d_set(xaxis, cosYaw,				0,			sinYaw);
+	gfc_vector3d_set(xaxis, cosYaw,				0,			-sinYaw);
 	gfc_vector3d_set(yaxis, sinYaw * sinPitch,	cosPitch,	cosYaw * sinPitch);
 	gfc_vector3d_set(zaxis, sinYaw * cosPitch,	-sinPitch,	cosPitch * cosYaw);
 
@@ -53,6 +52,13 @@ GFC_Vector3D gf3d_camera_get_position() {
 }
 
 
+//Fuck. idrk how to implement this
+/*GFC_Vector3D gf3d_camera_get_direction() {
+	GFC_Vector3D dir;
+
+	return dir;
+}*/
+
 void gf3d_camera_set_position(GFC_Vector3D position) {
 	gf3d_camera.position.x = -position.x;
 	gf3d_camera.position.y = -position.y;
@@ -76,12 +82,12 @@ void gf3d_camera_set_scale(GFC_Vector3D scale) {
 	else gf3d_camera.scale.y = 1/scale.y;
 
 	if (!scale.z) gf3d_camera.scale.z = 0;
-	else gf3d_camera.scale.z = scale.z;
+	else gf3d_camera.scale.z = 1/scale.z;
 }
 
 void gf3d_camera_look_at(GFC_Vector3D target, const GFC_Vector3D *position) {
-	GFC_Vector3D angles, pos;
-	GFC_Vector3D delta;
+	GFC_Vector3D angles = { 0 }, pos = { 0 };
+	GFC_Vector3D delta = { 0 };
 	if (position) {
 		gfc_vector3d_copy(pos, (*position));
 		gf3d_camera_set_position(pos);
@@ -92,8 +98,8 @@ void gf3d_camera_look_at(GFC_Vector3D target, const GFC_Vector3D *position) {
 	gf3d_camera.lookTargetPosition = target;
 	gfc_vector3d_sub(delta, target, pos);
 	gfc_vector3d_angles(delta, &angles);
-	angles.z -= GFC_HALF_PI;
-	angles.x -= GFC_PI;
+	angles.z -= GFC_HALF_PI;  //Rotating z because z is up
+	angles.x -= GFC_PI;		// we're rotating X 180
 	gf3d_camera_set_rotation(angles);
 }
 

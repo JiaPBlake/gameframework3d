@@ -1,0 +1,22 @@
+{
+	"name": "enemy_tracker",
+	"mesh": "models/dino/dino.obj",
+	"texture": "models/dino/dino.png",
+	"origin": [ 0, 0, -5 ],
+	"boundingBox": {
+		"m": [ -7, -7, -2 ],
+		"s": [ 7, 7, 5 ]
+	},
+	"color": [ 255, 0, 0, 255 ],
+	"type": "tracker",
+
+	"spawn_position": [ 0, 0, 0 ],
+	"spawn_rotation": [ 0, 0, 0 ],
+	"spawn_scale": [ 0.5, 0.5, 0.5 ],
+
+	"health": 100,
+	"max_speed": 1,
+	"velocity": [ 3, 3, 0 ],
+	"max_downward_acceleration": 2,
+	"acceleration": [ 0, 0, 0 ]
+}
