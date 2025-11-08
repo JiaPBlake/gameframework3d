@@ -107,9 +107,9 @@ int main(int argc,char *argv[])
     slog("Test Monster's position is x: %f, x: %f, z: %f", testMonster->position.x, testMonster->position.y, testMonster->position.z);
 
     //monster_spawn() here.  Just spawn a bunch of agumon with random colors
-    for(i = 0; i < 2; i++) {        
+    /*for (i = 0; i < 2; i++) {
         monster_spawn_test(gfc_vector3d(gfc_crandom() * 50, gfc_crandom() * 50, gfc_crandom() * 50), gfc_color(gfc_random(), gfc_random(), gfc_random(), 1));
-    }
+    }*/
 
     //Testing my player. Spawn it first (add it to the massive list of entities so that I can draw it)
     player = player_new_entity_test();
@@ -122,7 +122,7 @@ int main(int argc,char *argv[])
 
     world = world_load("defs/terrain.def");
 
-    monster_spawn(testMonster2, "defs/enemy_tracker.def");
+    monster_spawn(testMonster2, "defs/enemy_mover.def");
 
     slog("Beginning game loop");
     // main game loop    
@@ -137,6 +137,9 @@ int main(int argc,char *argv[])
         //put ent think and ent update in here
         entity_system_think_all();
         entity_system_update_all();
+
+        //space_update();  //methinks
+
 
         //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
         //slog("Contact at a y value of: %f",contact.y);

@@ -1,0 +1,272 @@
+#include "simple_logger.h"
+
+
+#include "player.h" //To get player reference.  Monster.c includes this too, for the exact same reason. But this shouldn't be a circular dependency, so it's ok
+#include "projectile.h"
+
+typedef enum {
+	PT_None = 0,
+	PT_Player_Spike = 1,
+	PT_Monster_Straight = 2,
+	PT_Monster_Tracking = 4,
+	PT_MAX = 7
+}ProjectileType; //dk if they should be bit flags tho
+
+
+typedef struct {
+	Entity				*parent;  //Camera entity that will follow us around. In case I need to access it
+	Entity				*playerRef;
+	ProjectileType		projType;
+	Uint8				_targetLocked; /**< Flag to determine whether my straight-flying projectile has determined its direction. Because once it has, I need not change my direction at all*/
+	Uint8				_targetPassed; /**< Flag to determine whether I got close to the target entity (so that if I miss, I can blow up earlier than my TTL)*/
+	int					ttl; /**< The Time To Live of my projectile. Will be ent_free'd when this value is 0 or less*/
+	
+	GFC_Vector3D		destination;
+
+}ProjectileData;
+
+void projectile_data_free(Entity* self);
+void projectile_configure(Entity* self, SJson* json);
+void projectile_configure_behavior_functions(Entity* self);
+
+void projectile_straight_think(Entity* self);
+void projectile_straight_update(Entity* self);
+
+void projectile_homing_think(Entity* self);
+void projectile_homing_update(Entity* self);
+
+void projectile_data_free(Entity* self) {
+	//slog("Made it to the projectile_data_free function even though it's a void pointer");
+	if ((!self) || (!self->data)) return;
+
+	ProjectileData* data;
+	data = (ProjectileData*)self->data; //cast the Void pointer specifically to a ProjectileData* pointer
+
+	//other cleanup goes here
+
+	// * The reference to the projectile's parent entity need not be cleaned, on account of the fact that it's OWNED by the Entity Mangaer. The Entity Manager is primarily responsible for all entities' cleanup
+
+	
+	//free the data once we're done with it
+	free(data);	//BECAUSEE   my Entity, self.  ONLY knows "data"  as a void pointer.  It does not know that it's a PlayerEntityData
+	memset(data, 0, sizeof(ProjectileData));
+	self->data = NULL; //could have just done   free(self->data),  but!  if we have other things to be cleaned up,  like a Sprite !!  making a PlayerEntityData pointer is (the only...?) best way to access it
+
+}
+
+void projectile_configure_behavior_functions(Entity* self) {
+	ProjectileData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+	slog("About to configure the projectile's behavior functions");
+	//Else if because it can only have one think funciton..  I doubt I'm going to have any monsters with type 'all', but even if I do I shouldn't try to assign more than 1 think function
+	if (data->projType & PT_Player_Spike) {
+		slog("Spike projectile found. Parent that created it is: %s. Functions not yet set up. Not setting", data->parent->name);
+
+	}
+	else if (data->projType & PT_Monster_Straight) {
+		slog("Straight projectile found: %s. Parent that createdi t is: %s. Setting Think and Update", self->name, data->parent->name);
+
+		self->think = projectile_straight_think;
+		self->update = projectile_straight_update;
+
+		//slog("Entity %s's type is: %i", self->name, data->projType);
+		//if (data->projType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+	}
+	else if (data->projType & PT_Monster_Tracking) {
+		slog("Tracking projectile found: %s. Parent that createdi t is: %s. Setting Think and Update", self->name, data->parent->name);
+
+		self->think = projectile_homing_think;
+		self->update = projectile_homing_update;
+
+		//slog("Entity %s's type is: %i", self->name, data->projType);
+		//if (data->projType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+	}
+	
+}
+
+void projectile_configure(Entity* self, SJson* json) {
+	if ((!self) || (!json)) return;
+	ProjectileData* data;
+	const char* proj_type = { 0 };
+	Uint16 ttl = 0;
+
+	entity_configure(self, json);
+	//slog("Entity configured. Back in projectile");
+
+	data = self->data;
+	if (!data) return;
+
+	sj_object_get_int(json, "TTL", &ttl);
+	data->ttl = ttl;
+	if (data->ttl) slog("The projectile's TTL is: %i",data->ttl);
+
+	//Determine entity's type
+	data->projType = PT_None;
+	//slog("Entity %s Configured to have type none",self->name);
+	proj_type = sj_object_get_string(json, "type");
+	if (proj_type) {
+		//The player will fire projectiles (spikes)
+		if (gfc_strlcmp(proj_type, "spike") == 0) {
+			slog("Spike projectile found: %s. Assigning PROJECTILE Type SPIKE", self->name);
+			data->projType = PT_Player_Spike;
+			//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
+
+		}
+		//Monsters will have 2 types of projectiles.  Those that move straight, and those that track the player
+		else if (gfc_strlcmp(proj_type, "straight") == 0) {
+			//slog("Monster projectile found: %s. Assigning PROJECTILE Type STRAIGHT", self->name);
+			data->projType = PT_Monster_Straight;
+		}
+		//Tracker projectile
+		else if (gfc_strlcmp(proj_type, "tracking") == 0) {
+			//slog("Projectile monster found: %s", self->name);
+			data->projType = PT_Monster_Tracking;
+		}
+
+		projectile_configure_behavior_functions(self);
+
+	}
+	else {
+		slog("Projectile type could not be read from the json");
+	}
+	self->data = data; //(just in case)
+}
+
+// Projectiles will always belong (be fired by) a parent entity
+Entity* projectile_new_entity(Entity *parent, const char* filename) // Yeah I'll pass the def file in when I call this in monster, why not? In case I want to try out different projectiles. Esp for Monster vs Player proj.s
+{
+	Entity* self;
+	SJson* json;
+	ProjectileData *data;
+	self = entity_new();  //create the new entity [spot in our total Entity List]. Where-in its _inuse flag will be set.
+	//now, we have an empty section of memory to work with, to fill in all the data members of our Entity class
+	if (!self) {
+		slog("Failed to spawn a new projectile entity for parent entity '%s'",parent->name);
+		return NULL;
+	}
+
+	json = sj_load(filename);
+	if (!json) return;
+
+	self->data_free = projectile_data_free;
+
+	data = gfc_allocate_array(sizeof(ProjectileData), 1);
+	if (!data) {
+		slog("Projectile entity could not allocate any data");
+	}
+	//now initialize all the data I need to.
+	data->playerRef = player_get_the();
+	data->parent = parent;
+	data->_targetPassed = 0; //
+
+	self->data = data;   //"data" is the type-associated version.
+
+	projectile_configure(self, json);
+	return self;
+}
+
+
+//I need a function that will set the destination.  EXPLICITLY. 
+	//because my projectile's destination will be one of it's dATA members.. and I don't feel like #including projectile IN monster..
+	//So without this funciton I wouldn't have a proper way of accessing the Projectile_Data when I need to typecast the void pointer
+
+void set_projectile_destination(Entity* projectile, GFC_Vector3D destination) {
+	//Should be called ON THE PROJECTILE itself.
+
+}
+
+// IF the projectile already exists,  then the player is close enough (determined at the Monster level).  Which means, JUST go ahead and get the direction I gotta fly. Don't worry about distance
+void projectile_straight_think(Entity* self) {
+	ProjectileData* data;
+	data = self->data;
+
+	if(!data->_targetLocked){
+		data->playerRef = player_get_the();
+		data->destination = data->playerRef->position;
+		data->_targetLocked = 1;
+	}
+
+	if (data->ttl > 0) {
+		data->ttl--;
+		slog("TTL decreased");
+	}
+}
+
+void projectile_homing_think(Entity* self) {
+	ProjectileData* data;
+	data = self->data;
+
+	//I want this to happen every tick so that I can SET my destination, and work [in the update function] towards getting closer and closer to it every frame
+	data->playerRef = player_get_the();
+	data->destination = data->playerRef->position;
+
+	if (data->ttl > 0) {
+		data->ttl--;
+		slog("TTL decreased");
+	}
+
+}
+
+
+void projectile_straight_update(Entity* self) {
+	ProjectileData* data;
+	GFC_Vector3D destinationVector = { 0 };
+	GFC_Vector3D direction = {0};
+	float speed = 0;
+
+	data = self->data;
+	if (data->ttl <= 0) {
+		//Remember, entity_free calls the ent's data free function for us.
+		entity_free(self);
+		slog("Projectile (straight) TTL exceeded. Projectile freed");
+		return;
+	}
+
+	//Because my destination is set in stone, this direction should never change
+	if(data->_targetLocked){
+		gfc_vector3d_sub(destinationVector, data->destination, self->position);
+		gfc_vector3d_normalize(&destinationVector);
+		gfc_vector3d_copy(direction, destinationVector); //copy it here so that I preserve a unit direction vector
+		
+		gfc_vector3d_scale(self->velocity, self->velocity, self->accelerationFactor);
+		speed = gfc_vector3d_magnitude(self->velocity);
+		if (speed > self->maxSpeed) speed = self->maxSpeed;
+
+		//My speed (distance over time) will determine my displacement.  destinationVector is my displacement from here on out
+		gfc_vector3d_scale(destinationVector, destinationVector, speed);
+		gfc_vector3d_add(self->position, self->position, destinationVector);
+	
+	
+	}
+	// Otherwise, dont' move anywhere
+
+}
+
+void projectile_homing_update(Entity* self) {
+	ProjectileData* data;
+	GFC_Vector3D destinationVector = { 0 };
+
+	data = self->data;
+
+	if (data->ttl <= 0) {
+		//Remember, entity_free calls the ent's data free function for us.
+		entity_free(self);
+		slog("Projectile (Homing) TTL exceeded. Projectile freed");
+		return;
+	}
+	gfc_vector3d_sub(destinationVector, data->destination, self->position);
+	//If the player is in range
+	if (gfc_vector3d_magnitude_squared(destinationVector) > 70) {
+		gfc_vector3d_normalize(&destinationVector);
+
+		// ooo  .  here's where things get physicsy  :/   I want the projectile to move FAST ! so the velocity can be rather high, but I 
+		gfc_vector3d_scale(destinationVector, destinationVector, self->maxSpeed);
+		gfc_vector3d_add(self->position, self->position, destinationVector);
+	}
+	// Otherwise, dont' move anywhere
+}
+
+//And then, ofc when a projectile collides,  it should destroy itself - ent-Free-ing it
+
+

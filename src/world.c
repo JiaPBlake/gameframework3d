@@ -12,7 +12,7 @@
 #include "space.h"
 
 extern int __DEBUG;
-World* theWorld;
+static World* theWorld;
 
 
 void world_free(World* world) {
@@ -20,6 +20,8 @@ void world_free(World* world) {
 	gf3d_mesh_free(world->terrain);
 
 	if (world->texture)	gf3d_texture_free(world->texture);
+
+	if (world->entity_list) gfc_list_delete(world->entity_list);
 
 	free(world);
 }
@@ -65,7 +67,7 @@ Uint8 world_edge_test(World* world, GFC_Vector3D start, GFC_Vector3D end, GFC_Ve
 		result = gf3d_obj_edge_test(prim->objData, identity_offset, e, contact);
 		if (result == 1) {
 			//slog("My edge is\n1st vector: x: %f,  y: %f,  z: %f\n2nd vector: x: %f,  y: %f,  z: %f", e.a.x, e.a.y, e.a.z, e.b.x, e.b.y, e.b.z);
-			//slog("Colliding. At a contact point with x: %f,  y: %f,  z: %f", contact->x, contact->y, contact->z);
+			slog("Colliding. At a contact point with x: %f,  y: %f,  z: %f", contact->x, contact->y, contact->z);
 			return result;
 		}
 		
@@ -106,6 +108,16 @@ World* world_load(const char* filename) {
 	SJson* json, *config;
 	//For config:
 	const char* str;
+
+	//For entity list:
+	int i, entCount;
+	SJson* entList, * enty;
+	const char* ent_name = NULL;
+	Entity* ent = NULL;
+	Entity* player = NULL;
+	GFC_Vector2D temp;
+	GFC_Vector3D default_pos = { 0 };
+
 	slog_sync();
 	json = sj_load(filename); //name of the def file :) ofc
 
@@ -159,6 +171,49 @@ World* world_load(const char* filename) {
 	sj_free(json);  //Free the json once everything's loaded
 
 
+	// Copied from 2D:   make sure it's good
+
+	// ==================   ENTITY LIST
+	world->entity_list = gfc_list_new();
+	entList = sj_object_get_value(json, "entity_List"); //This is now a list/array of N objects
+	entCount = sj_array_get_count(entList);
+	//slog("The number of entities that belong to this World's list is: %i",entCount);	//Jlog
+
+	/*for (i = 0; i < entCount; i++) {	//! Also what I want to do is I want to be able to use this list of entities to spawn them in.  So call spawn as well
+		enty = sj_array_get_nth(entList, i); //enty is now the JSon object that contains all the info about the ent.   That being said !!  The only info my WORLD needs to know about it   is it's name
+		//SO THAT:  I can call  spawn_entity("player", default_pos); :   meaning I want a name and its position OVERRIDE  if there is one..
+
+		if (enty) {
+			ent_name = sj_object_get_string(enty, "name");    //Get the name of the entity/JSon object
+			sj_object_get_vector2d(enty, "position", &temp); //if the position argument does not exist, it doesn't change the values of default_pos at all
+			default_pos.x = temp.x;
+			default_pos.y = temp.y;
+			default_pos.z = 0;
+			//Spawn the entity using its name in the Spawn list & its position in the World def file
+
+			//hmmmm  maybe I SHOULD make a list.  bit a List of 3D vectors.  so that I can also save the value AT that tile.  So I can make
+				//5 = Dragon spawn points.   6  = item spawn points.    7 =  Cave spawn points.  8 = NPCs. Saving those values as the 3d vector's .z value
+
+			//if (spawnTilePosition && spawnTilePosition->x > 0 && spawnTilePosition->z != 5) {
+			//	default_pos.x = spawnTilePosition->x;
+			//	default_pos.y = spawnTilePosition->y;
+			//	default_pos.z = 1;
+				//Jlog   is default_pos is being overriden by any spawn tile Value
+				//slog("Spawning entity at the position indicated BY the Map def file's tileSet, x position: %f",spawnTilePosition->x);
+			//}
+			//Spawn in the entity.  THIS adds them into the Entity Manager
+			//ent = spawn_entity(ent_name, default_pos, spawn_coords);
+			if (ent) {
+				//slog("Spawning and appending entity %s to the list. With position x at: %f", ent->name,default_pos.x); //Jlog
+				gfc_list_append(world->entity_list, ent); //yeah,  I nearly appended just the names, but I suppose it's easier to appent the Entity object itself
+			}
+			/*lse { slog("ohhhh we didn't spawn the entity... Name retrieved by the SJon object is: %s", ent_name); }/
+		}
+
+		//else { slog("Enty index #%i not found. Not spawning", i); }
+	}*/
+
+	// =============
 	// Configuring Objects and whatnot
 	/*
 	space = space_new();
@@ -167,16 +222,14 @@ World* world_load(const char* filename) {
 		gfc_list_append(space->StaticMeshes, world->terrain);
 			
 
-			//For all the entities:
-			space_add_body(Space * space, Body * body);
+		//For all the entities:
+		space_add_body(Space *space, Body *body);
 
 		//For any static entities:
 
 		
 	}
 	*/
-
-
 
 
 	theWorld = world;

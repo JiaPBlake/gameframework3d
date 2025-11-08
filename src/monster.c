@@ -2,6 +2,7 @@
 #include "gfc_text.h"
 
 #include "player.h"
+#include "projectile.h"
 #include "monster.h"
 /*typedef enum {
 	MS_Idle,
@@ -14,8 +15,10 @@
 typedef enum {
 	MT_None = 0,
 	MT_Mover = 1,
-	MT_Projectile = 2,
-	MT_Tracker = 4,
+	MT_Floor = 2,
+	MT_Projectile = 4,
+	MT_Tracker = 8,
+	MT_Tower = 16,
 	
 	MT_MAX
 }MonsterType; //dk if they should be bit flags tho
@@ -25,8 +28,10 @@ typedef struct {
 	GFC_List		*pathToPlayer; //list of world coordinates to the player  :0 woah
 	MonsterType		 monsterType;   //specific to the monster.  and NO ONE outside the Monster world needs to know what these are
 	GFC_Vector3D	 destination;
+	Entity			*projectile;
 
 	Entity			*playerRef;
+	void			(*getPlayerRef)(Entity* self);
 	//List of Attacking Moves		should be configured with configure_attack
 	//List of possible dialogue options
 
@@ -39,10 +44,19 @@ void monster_think_generic(Entity* self);
 void monster_update_generic(Entity* self);
 
 void monster_think_mover(Entity* self);
+void monster_update_mover(Entity* self);
+
+void monster_think_floor_bound(Entity* self);
+void monster_update_floor_bound(Entity* self);
+
 void monster_think_projectile(Entity* self);
+void monster_update_projectile(Entity* self);
+
 void monster_think_tracker(Entity* self);
 void monster_update_tracker(Entity* self);
 
+void monster_think_tower(Entity* self);
+void monster_update_tower(Entity* self);
 
 void monster_configure(Entity* self, SJson* json);
 void monster_configure_behavior_functions(Entity* self);
@@ -140,13 +154,24 @@ void monster_configure_behavior_functions(Entity* self) {
 		slog("Mover monster found: %s. Setting Think and Update", self->name);
 		
 		self->think = monster_think_mover;
+		self->update = monster_update_mover;
 		//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
 
+	}
+	else if (data->monsterType & MT_Floor) {
+		slog("Floor monster found: %s. Setting Think and Update", self->name);
+
+		self->think = monster_think_floor_bound;
+		self->update = monster_update_floor_bound;
+
+		//slog("Entity %s's type is: %i", self->name, data->monsterType);
+		//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
 	}
 	else if (data->monsterType & MT_Projectile ) {
 		slog("Projectile monster found: %s. Setting Think and Update", self->name);
 		
 		self->think = monster_think_projectile;
+		self->update = monster_update_projectile;
 
 		//slog("Entity %s's type is: %i", self->name, data->monsterType);
 		//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
@@ -157,25 +182,12 @@ void monster_configure_behavior_functions(Entity* self) {
 		self->think = monster_think_tracker;
 		self->update = monster_update_tracker;
 	}
-}
+	else if (data->monsterType & MT_Tower) {
+		slog("Tracking monster found: %s. Setting Think and Update", self->name);
 
-
-void monster_configure_mover(Entity* self) {
-	if (!self) return;
-	MonsterEntityData* data;
-	data = self->data;
-	if (!data) return;
-
-
-	//I definitely don't need to do this.  This was for stealth-related reasons.  So that ONLY if I saw the player. I would move to where they're at
-	/*data->pathToPlayer = gfc_list_new();
-	if (!data->pathToPlayer) {
-		slog("A new list for a monster's Path to Player could not be created");
-		return;
-	}*/
-
-
-
+		self->think = monster_think_tower;
+		self->update = monster_update_tower;
+	}
 }
 
 
@@ -197,12 +209,22 @@ void monster_configure(Entity* self, SJson* json) {
 	//slog("Entity %s Configured to have type none",self->name);
 	ent_type = sj_object_get_string(json, "type");
 	if (ent_type) {
+		//Mover enemies are monsters that fly and move toward the player
 		if (gfc_strlcmp(ent_type, "mover") == 0) {
 			slog("Mover monster found: %s. Assigning Type MOVER", self->name);
 			data->monsterType = MT_Mover;
 			//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
 
 		}
+		//Floor-bound enemies are bound to the ground, and will try to follow the player (until a certain vertical threshold)
+		else if (gfc_strlcmp(ent_type, "floor_bound") == 0) {
+			//slog("Projectile monster found: %s", self->name);
+			data->monsterType = MT_Floor;
+
+			//slog("Entity %s's type is: %i", self->name, data->monsterType);
+			//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+		}
+		//Projectile enemies move side to side and fire straight-line projectiles at the player
 		else if (gfc_strlcmp(ent_type, "projectile") == 0) {
 			//slog("Projectile monster found: %s", self->name);
 			data->monsterType = MT_Projectile;
@@ -210,9 +232,15 @@ void monster_configure(Entity* self, SJson* json) {
 			//slog("Entity %s's type is: %i", self->name, data->monsterType);
 			//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
 		}
+		//Tracker enemies are stationary, fire heat-syncing (tracking) projectiles.
 		else if (gfc_strlcmp(ent_type, "tracker") == 0) {
 			slog("Tracker monster found: %s. Assigning Type TRACKER", self->name);
 			data->monsterType = MT_Tracker;
+		}
+		//'Tower' enemies are monsters that stay burrowed under the ground, and will shoot up, vertically, to try and pierce the play once they cross into the enemy's range
+		else if (gfc_strlcmp(ent_type, "tower") == 0) {
+			//slog("Tower monster found: %s. Assigning Type TOWER", self->name);
+			data->monsterType = MT_Tower;
 		}
 		//else if (gfc_strlcmp(ent_type, "item") == 0) {
 		//	//slog("Treasure entity found");
@@ -241,20 +269,91 @@ void monster_configure(Entity* self, SJson* json) {
 }
 
 
+void monster_think_generic(Entity* self) {
+	MonsterEntityData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+	
+	gfc_vector3d_add(self->position, self->position, self->velocity); //move
+
+	if (entity_basic_world_bounds_check) {
+		gfc_vector3d_add(self->position, self->position, gfc_vector3d(0, 0, 0)); //Just send it back to the origin
+	}
+	
+	if ((self->velocity.x) || (self->velocity.y)) {
+		self->rotation.z = gfc_vector2d_angle(gfc_vector3dxy(self->velocity) ); //look in the direction I'm moving
+	}
+
+}
+
+
+void monster_think_mover(Entity* self) {	
+	MonsterEntityData* data;
+	data = self->data;
+	data->destination = data->playerRef->position;
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+}
+
+void monster_think_floor_bound(Entity* self) {
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+}
+
+void monster_think_projectile(Entity* self) {
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+}
+
+// Projectile-based tracking
+void monster_think_tracker(Entity* self) {
+	MonsterEntityData* data;
+	data = self->data;
+}
+
+void monster_think_tower(Entity* self) {
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+}
+
+// ===== UPDATE FUNCTIONS =======
+
 void monster_update_generic(Entity* self) {
 	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
 }
 
 //and then his Update function is just the foor test.
+void monster_update_mover(Entity* self) {
+	//I want my Floor monsters to just .  be on the floor and chase the player.  so I would call the entity_get_floor(world) function
+	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
+
+	data = self->data;
+
+	gfc_vector3d_sub(destinationVector, data->destination, self->position);
+	//If the player is in range
+	if (gfc_vector3d_magnitude_squared(destinationVector) > 25) {
+		gfc_vector3d_normalize(&destinationVector);
+		gfc_vector3d_scale(destinationVector, destinationVector, self->maxSpeed);
+		gfc_vector3d_add(self->position, self->position, destinationVector);
+	}
+
+	// Otherwise, dont' move anywhere
+}
+
+void monster_update_floor_bound(Entity* self) {
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+}
+
+void monster_update_projectile(Entity* self) {
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+}
+
 void monster_update_tracker(Entity* self) {
 	//I want my Floor monsters to just .  be on the floor and chase the player.  so I would call the entity_get_floor(world) function
 	MonsterEntityData* data;
-	GFC_Vector3D destinationVector = {0};
+	GFC_Vector3D destinationVector = { 0 };
 
 	data = self->data;
-	
-	gfc_vector3d_sub(destinationVector, data->destination, self->position);
-	if(gfc_vector3d_magnitude_squared(destinationVector) > 25 ){
+
+	gfc_vector3d_sub(destinationVector, self->position, data->destination);
+	if (gfc_vector3d_magnitude_squared(destinationVector) > 25) {
 		gfc_vector3d_normalize(&destinationVector);
 		gfc_vector3d_scale(destinationVector, destinationVector, self->maxSpeed);
 		gfc_vector3d_add(self->position, self->position, destinationVector);
@@ -262,39 +361,8 @@ void monster_update_tracker(Entity* self) {
 	// Otherwise, dont' move anywhere
 }
 
-
-void monster_think_generic(Entity* self) {
-	MonsterEntityData* data;
-	if ((!self) || (!self->data)) return;
-	data = self->data;
-
-	/*
-	if (move) {
-		gfc_vector3d_scale(cameraDir, cameraDir, move);
-		gfc_vector2d_add(self->velocity, self->velocity, cameraDir);
-	}
-
-	if ((self->velocity.x) || (self->velocity.y)) {
-		self->rotation.z = gfc_vector2d_angle(gfc_vector3dxy(self->velocity) ); //look in the direction I'm moving
-	}
-	*/
-
-}
-
-
-void monster_think_mover(Entity* self) {	
-
-}
-
-void monster_think_projectile(Entity* self) {
+void monster_update_tower(Entity* self) {
 	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
-}
-
-void monster_think_tracker(Entity* self) {
-	MonsterEntityData* data;
-	data = self->data;
-	data->destination = data->playerRef->position;
-	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
 }
 
 // eof

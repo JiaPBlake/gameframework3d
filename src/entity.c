@@ -30,13 +30,15 @@ Entity* entity_new() {
 				//Set all the defaults   (We will generate the Matrix on a per-usage basis)
 				entity_system.entity_list[i]._inuse = 1;
 				// NEED some color
-				entity_system.entity_list[i].color = GFC_COLOR_WHITE;  //therwise it's transparent I think
+				entity_system.entity_list[i].color = GFC_COLOR_WHITE;  //otherwise it's transparent I think
 				entity_system.entity_list[i].scale = gfc_vector3d(1, 1, 1); //scale MUST be 1 obvi, 'cause.. 0 scale doesn't show
 
 				//Newly added Week 6 - Oct 9
-				entity_system.entity_list[i].doGenericUpdate = 0; //1 as in do NOT update
+				entity_system.entity_list[i].doGenericThink = 0; //The Think I added myself
+				entity_system.entity_list[i].doGenericUpdate = 0;
 				//Draw function that is not yet implemented as of Week 8 -- Oct 23, but.. might as well assign it now
 				entity_system.entity_list[i].draw = entity_draw;
+				entity_system.entity_list[i].drawBounds = 0;
 
 				return &entity_system.entity_list[i];
 			}
@@ -49,6 +51,7 @@ Entity* entity_new() {
 void entity_free(Entity* ent) {
 	if (!ent) return;
 
+	//PLEASE be sure to comment out these slog statements once I start making a bunch of projectiles,, LOL
 	if (ent->name) slog("Entity with name: '%s' is about to be freed", ent->name); 
 	if (ent->data_free) ent->data_free(ent);  //IF I have a free function (for my internal data).
 
@@ -110,14 +113,38 @@ void entity_system_init(Uint32 max_ents) {
 // ----------------------
 //		CONFIGURATION
 
+void entity_set_collision_mask(Entity* self, const char* collFilterMask) {
+	if (gfc_strlcmp(collFilterMask, "Player") == 0) {
+		//slog("Entity with name: %s, has mask Player", self->name);
+		self->mask = CFM_Player;
+		//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
+
+	}
+	if (gfc_strlcmp(collFilterMask, "World") == 0) {
+		slog("Entity with name: %s, has mask World", self->name);
+		self->mask = CFM_World;
+
+	}
+	if (gfc_strlcmp(collFilterMask, "Monster") == 0) {
+		slog("Entity with name: %s, has mask Monster", self->name);
+		self->mask = CFM_Monster;
+	}
+	if (gfc_strlcmp(collFilterMask, "Projectile") == 0) {
+		slog("Entity with name: %s, has mask Projectile", self->name);
+		self->mask = CFM_Projectile;
+	}
+
+}
+
 void entity_configure(Entity* self, SJson* json) {
 	if ((!self) || (!json)) return;
 	GFC_Vector3D vec = { 0 };
 	int health;
 	SJson* config = {0};
+	const char* collFilterMask = {0};
 
 	//Let's get started .
-	char* ent_name = sj_object_get_string(json, "name");
+	const char* ent_name = sj_object_get_string(json, "name");
 	if (ent_name) {
 		gfc_line_cpy(self->name, ent_name);  //Copy A into B  and make sure it's not longer than the length of a Line.
 		//slog("Name copied: %s",ent_name);
@@ -175,7 +202,10 @@ void entity_configure(Entity* self, SJson* json) {
 	sj_object_get_vector4d(json, "boundBoxCorner", &boundStart);
 	sj_object_get_vector4d(json, "boundBoxCorner", &boundStart);*/
 	
-	
+	//I have to make the key 'mask'  an ARRAY in my def file :/  so I can iterate through more than 1 mask.. IF I go through with using masks
+		// :(( Just get ent-on-ent collision working first
+	collFilterMask = sj_object_get_string(json, "mask");
+	entity_set_collision_mask(self, collFilterMask);
 	
 	sj_object_get_vector3d(json, "spawn_position", &vec);
 	self->position = vec;
@@ -191,18 +221,18 @@ void entity_configure(Entity* self, SJson* json) {
 
 	sj_object_get_float(json, "max_speed", &self->maxSpeed);
 	sj_object_get_float(json, "max_downward_acceleration", &self->maxDownwardAccel);
-
-	/*sj_object_get_vector2d(json, "velocity", &vec);
+	sj_object_get_float(json, "acceleration factor", &self->accelerationFactor);
+	sj_object_get_float(json, "acceleration", &self->acceleration);
+	
+	sj_object_get_vector3d(json, "velocity", &vec);
 	self->velocity = vec;
-	gfc_vector2d_normalize(&self->velocity);*/
+	gfc_vector3d_normalize(&self->velocity);
 
-	/*GFC_Vector2D speedMax = { 0 };
-	sj_object_get_vector2d(json, "speed_Max", &speedMax);
-	if (speedMax.x) {
-		self->speedMax = speedMax;
-	}
+	sj_object_get_vector3d(json, "acceleration_vector", &vec);
+	self->velocity = vec;
+	gfc_vector3d_normalize(&self->acceleration_vector);
 
-	// Just.. don't normalize this vector. I don't want that, I'm not here for direction, I need magnitude
+	/*
 	GFC_Vector2D accel = { 0 };
 	sj_object_get_vector2d(json, "acceleration", &accel);
 	if (accel.y != 0) {
@@ -227,7 +257,7 @@ void entity_configure(Entity* self, SJson* json) {
 	}
 	self->firstCombat = 0;
 	*/
-
+	self->drawShadow = 0;
 	self->drawBounds = 0;
 	//GenericUpdate is set to 0 upon entity creation.
 }
@@ -244,7 +274,7 @@ void entity_configure_from_file(Entity* self, const char* filename) {
 }
 
 
-// I... copied this from my 2D file by accident, and so I think it's very much not all here.
+// I... copied this from my 2D file by accident, and so I think it's very much.. NOT all here.
 //This might highkey be useful, depending on how I implement collision.  If I implement ALL collisions to prevent clipping, a.k.a I can stand on my enemies. This might come in handy for my skeleton
 /*
 int entity_layer_check(Entity* self, EntityCollisionLayers layer) {
@@ -264,8 +294,6 @@ void entity_remove_collision_layer(Entity* self, EntityCollisionLayers layer) {
 
 	self->layer &= ~layer; //turn the Layer['s SPECIFIC BIT] off.
 */
-
-
 
 
 
@@ -304,6 +332,108 @@ void entity_system_set_world() {
 }
 */
 
+
+// ============ THINK & UPDATE (Collision included) ==============
+
+int entity_basic_world_bounds_check(Entity* ent) {
+	if (!ent || !ent->_inuse) return;
+	//GFC_Vector3D negate;
+	//GFC_Vector3D normal;  //I was thinking about doing something with the normals but.. meh
+
+	if ((ent->position.x > 300 || ent->position.x < -300) || (ent->position.y > 300 || ent->position.y < -300) || (ent->position.z > 450 || ent->position.z < -150)) {
+		return 1;
+	}
+	else {
+		return 0;
+	}
+}
+
+void entity_think(Entity* ent) {
+	if (!ent) return;
+
+	// Wait.  Should this be an update thi-  yes. yes it should
+	/*if (ent->doGenericThink) {
+		if(entity_basic_world_bounds_check(ent)) gfc_vector3d_negate(ent->velocity, ent->velocity);
+	}*/
+
+	if (ent->think) ent->think(ent); //CALL it's specific think function
+}
+
+void entity_system_think_all() {
+	int i;
+	if (entity_system.entity_list) {
+		for (i = 0; i < entity_system.entity_max; i++) {
+			//Negate this so that we can exit out of the loop as fast as possible
+			if (!entity_system.entity_list[i]._inuse) continue; 
+
+			entity_think(&entity_system.entity_list[i]);
+			
+		}
+	}
+}
+
+
+//WORLD COLLLISION:
+	//which means entity now needs to know what World is.
+Uint8 entity_get_floor_position(Entity* ent, World* world, GFC_Vector3D* contactPoint)
+{
+	GFC_Vector3D up, down;  //Yup, 
+	up = gfc_vector3d(ent->position.x, ent->position.y, ent->bounds.d);
+
+	//up = gfc_vector3d( ent->bounds.x );
+	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, -5));
+	//  :|  on my life this shit is NOT tracking the world .  it's bc it's using the BLENDER Model's translation:  @z = 0.05
+	if (world_edge_test(world, up, down, contactPoint)) {
+		//So, the world edge test always returns a z coordinate of 0.05  'cause that's just how my World was built.  Now I need to DO something with it :D
+		return 1;
+	}
+	return 0;
+}
+
+// -----------  UPDATING  ---------------------
+
+void entity_update(Entity* ent) {
+	if (!ent) return;
+	if (!ent->update) return;
+	GFC_Vector3D floorPos;
+	GFC_Vector3D negatedPos;
+
+	//all the generic update
+	if (ent->doGenericUpdate) {
+		if (entity_basic_world_bounds_check(ent)) {
+			gfc_vector3d_negate(/*negatedPos*/ent->position, ent->position); //yeah this works well enough :D  Common Deliverable? achieved!!
+			gfc_vector3d_negate(ent->velocity, ent->velocity);
+		}
+
+		//Test to see if my next position would work
+		//gfc_vector3d_add(nextStep, ent->position, ent->velocity);
+		if (entity_get_floor_position(ent, get_world(), &floorPos)) {
+			slog("Colliding. Setting my z position");
+			ent->position.z = ent->position.z - floorPos.z + 2;
+			
+			//HUZZAH !!!  I HAVE ACHIEVED FLOOR POSITION
+
+		}
+		//gfc_vector3d_add(ent->position, ent->position, ent->velocity);
+	}
+
+	ent->update(ent); //CALL it's specific think function
+}
+
+void entity_system_update_all() {
+	int i;
+	if (entity_system.entity_list) {
+		for (i = 0; i < entity_system.entity_max; i++) {
+			if (entity_system.entity_list[i]._inuse) {
+				entity_update(&entity_system.entity_list[i]);   // lowkey cannot remember if this is how it should be written
+			}
+		}
+	}
+}
+
+
+
+// ===== DRAWING =======
 
 // Remember.  Passing an array data point around is ESSENTIALLY a pointer.  and since matrices are just 2d arrays,,,!!
 void entity_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
@@ -345,78 +475,8 @@ void entity_system_draw_all(GFC_Vector3D lightPos, GFC_Color lightColor) {
 	int i;
 	if (entity_system.entity_list) {
 		for (i = 0; i < entity_system.entity_max; i++) {
-			if ( entity_system.entity_list[i]._inuse ) {
-				entity_draw(&entity_system.entity_list[i], lightPos, lightColor);
-			}
-		}
-	}
-}
-
-
-void entity_think(Entity* ent) {
-	if (!ent) return;
-	if (ent->think) ent->think(ent); //CALL it's specific think function
-}
-
-void entity_system_think_all() {
-	int i;
-	if (entity_system.entity_list) {
-		for (i = 0; i < entity_system.entity_max; i++) {
-			//Negate this so that we can exit out of the loop as fast as possible
-			if (!entity_system.entity_list[i]._inuse) continue; 
-
-			entity_think(&entity_system.entity_list[i]);
-			
-		}
-	}
-}
-
-
-//WORLD COLLLISION:
-	//which means entity now needs to know what World is.
-Uint8 entity_get_floor_position(Entity* ent, World* world, GFC_Vector3D* contactPoint)
-{
-	GFC_Vector3D up, down;  //Yup, 
-	up = gfc_vector3d(ent->position.x, ent->position.y, ent->bounds.d);
-
-	//up = gfc_vector3d( ent->bounds.x );
-	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, -5));
-	//  :|  on my life this shit is NOT tracking the world .  it's bc it's using the BLENDER Model's translation:  @z = 0.05
-	if (world_edge_test(world, up, down, contactPoint)) {
-		//So, the world edge test always returns a z coordinate of 0.05  'cause that's just how my World was built.  Now I need to DO something with it :D
-		return 1;
-	}
-	return 0;
-}
-
-void entity_update(Entity* ent) {
-	if (!ent) return;
-	if (!ent->update) return;
-	GFC_Vector3D floorPos;
-
-	//all the generic update
-	if (ent->doGenericUpdate) {
-		//Test to see if my next position would work
-		//gfc_vector3d_add(nextStep, ent->position, ent->velocity);
-		if (entity_get_floor_position(ent, get_world(), &floorPos)) {
-			slog("Colliding. Setting my z position");
-			ent->position.z = ent->position.z - floorPos.z + 2;
-			
-			//HUZZAH !!!  I HAVE ACHIEVED FLOOR POSITION
-
-		}
-		//gfc_vector3d_add(ent->position, ent->position, ent->velocity);
-	}
-
-	ent->update(ent); //CALL it's specific think function
-}
-
-void entity_system_update_all() {
-	int i;
-	if (entity_system.entity_list) {
-		for (i = 0; i < entity_system.entity_max; i++) {
 			if (entity_system.entity_list[i]._inuse) {
-				entity_update(&entity_system.entity_list[i]);   // lowkey cannot remember if this is how it should be written
+				entity_draw(&entity_system.entity_list[i], lightPos, lightColor);
 			}
 		}
 	}

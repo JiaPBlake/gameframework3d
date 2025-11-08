@@ -43,12 +43,11 @@ void body_set_collision(Body* b, body_collide_func *collide, void *data) {
 
 //factor  or stepSize
 void body_reset_for_updates(Body* b, float factor) {
-	
 	if (!b) return;
 
 	//"It's a new day. I wanna be moving in that direction. Let's go:
-	b->stepPosition = b->position;
-	gfc_vector3d_scale(b->stepVelocity, b->velocity, factor); 
+	gfc_vector3d_scale(b->stepPosition, b->ent->position, factor);
+	gfc_vector3d_scale(b->stepVelocity, b->ent->velocity, factor);
 	b->stopped = 0;
 }
 

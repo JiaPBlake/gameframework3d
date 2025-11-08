@@ -14,7 +14,7 @@ typedef struct {
 	GFC_Color			lightColor;
 	GFC_Vector3D		lightPos;
 	//down the road:
-	GFC_List		*entites; /*The entities that should be in my given world*/
+	GFC_List			*entity_list; /**<List of entities to be contained in our world*/
 
 }World;
 

@@ -12,7 +12,7 @@ typedef struct {
 	GFC_List		*bodies;			//for entities and the like
 	GFC_List		*staticBodies;		//for non-moving platforms
 	Uint32			iterations;		//how many movement subdivisions to use
-	float			step;		//should be 1 per iteration
+	float			steps;		//should be 1 per iteration
 
 }Space;
 
@@ -28,11 +28,33 @@ void space_free(Space* space);
 */
 Space* space_new();
 
+/*
+ * @brief Set the number of iterations a Space should use when determining collisions
+ * @param space - pointer to the Space
+ * @param iterations - the number of iterations to do.  This number should be  >1. The number of steps will be the reciprocal of iterations.
+*/
 void space_set_iterations(Space* space, Uint32 iterations);
 //void space_run(Space* space);
 
+
+/*
+ * @brief The update function for a Space -- tests each Body against each other, in increments of Steps
+ * @param space - pointer to the Space
+*/
+void step_update(Space* space);
+
+/*
+ * @brief add a (dynamic) body to the Space's list of bodies
+ * @param space - pointer to the Space
+ * @param body - pointer to the body to add.
+*/
 void space_add_body(Space* space, Body* body);
 
+/*
+ * @brief add a static body (e.g. a non-moving platform) to the Space's list of static bodies
+ * @param space - pointer to the Space
+ * @param body - pointer to the body to add.
+*/
 void space_add_static_body(Space* space, Body* body);
 
 //.. do I even need this..?

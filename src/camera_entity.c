@@ -7,6 +7,8 @@
 
 
 void camera_entity_free(Entity* self);
+void camera_entity_think(Entity* self);
+void camera_entity_update(Entity* self);
 
 typedef struct {
 	Entity* target;
@@ -173,13 +175,16 @@ void camera_entity_think(Entity* self) {
 	if ((!self) || (!self->data)) return;
 	data = self->data;
 
+	/*
+	* Moving this code to update
+	* 
 	offset = gfc_vector3d(0, 1, 0); //initialize to be in the +y direction (will not matter. Because we're rotating it all about the xy plane anyway)
 
 	gfc_vector3d_rotate_about_z(&offset, data->angle);
 	gfc_vector3d_scale(offset, offset, data->followDistance); //Scale the offset so it's followDistance AWAY from my entity
 	offset.z = data->followHeight;
 	gfc_vector3d_add(self->position, offset, data->target->position);
-
+	*/
 	//Lookies:
 	if (gfc_input_command_down("panleft")) {
 		data->angle -= turn;
@@ -196,10 +201,26 @@ void camera_entity_think(Entity* self) {
 		data->followHeight -= look;
 	}
 
-	gf3d_camera_look_at(data->target->position, &self->position);
+	//gf3d_camera_look_at(data->target->position, &self->position);
 
 }
 
+// Actually follow the player (UPDATE my values) based on the values we set in think.
+void camera_entity_update(Entity* self) {
+	GFC_Vector3D offset = { 0 };
+	CameraEntityData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+
+	offset = gfc_vector3d(0, 1, 0); //initialize to be in the +y direction (will not matter. Because we're rotating it all about the xy plane anyway)
+
+	gfc_vector3d_rotate_about_z(&offset, data->angle);
+	gfc_vector3d_scale(offset, offset, data->followDistance); //Scale the offset so it's followDistance AWAY from my entity
+	offset.z = data->followHeight;
+	gfc_vector3d_add(self->position, offset, data->target->position);
+
+	gf3d_camera_look_at(data->target->position, &self->position); //nearly forgot this line when I moved the offset code from Think into Update lol
+}
 
 Entity* camera_entity_spawn(Entity *target) {
 	GFC_Vector3D dir = { 0 };
@@ -215,6 +236,7 @@ Entity* camera_entity_spawn(Entity *target) {
 		return NULL;
 	}
 	self->think = camera_entity_think;
+	self->update = camera_entity_update;
 	self->data_free = camera_entity_free;
 	self->position = gfc_vector3d(0,50,50);	
 

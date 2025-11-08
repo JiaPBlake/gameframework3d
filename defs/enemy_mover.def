@@ -1,5 +1,5 @@
 {
-	"name": "ENEMY_MOVERRR",
+	"name": "enemy_mover",
 	"mesh": "models/dino/dino.obj",
 	"texture": "models/dino/dino.png",
 	"origin": [ 0, 0, -5 ],
@@ -7,8 +7,9 @@
 		"m": [ -7, -7, -2 ],
 		"s": [ 7, 7, 5 ]
 	},
-	"color": [ 100, 255, 10, 255 ],
+	"color": [ 255, 10, 10, 255 ],
 	"type": "mover",
+	"mask": "Monster",
 
 	"spawn_position": [ 0, 0, 0 ],
 	"spawn_rotation": [ 0, 0, 0 ],
@@ -18,5 +19,7 @@
 	"max_speed": 1,
 	"velocity": [ 3, 3, 0 ],
 	"max_downward_acceleration": 2,
-	"acceleration": [ 0, 0, 0 ]
+	"acceleration factor": 10,
+	"acceleration": 0,
+	"acceleration_vector": [ 0, 0, 0 ]
 }

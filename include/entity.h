@@ -10,14 +10,18 @@
 
 #include "world.h" //For the sake of collission:  get_floor_position()
 
-//entity time
 
-
-//Forward declaration of the structure:
-
+typedef enum {
+	CFM_none = 0,
+	CFM_Player = 1,
+	CFM_World = 2,
+	CFM_Monster = 4,
+	CFM_Projectile = 8
+}CollisionFilterMask;
 
 //  If I want a list of Entities, I use a gfc_list() instead of ACCESSED EntitySystem's .entityList,   because entityList is OWNED by the EntitySystem...  and if accessed in literally any other file - world or otherwise - the WORLD will not own those entities. 
 
+//Forward declaration of the structure:
 // Defining TYPE  "Entity"  BASED on this structure "Entity_S"
 typedef struct Entity_S {
 	Uint8				_inuse;
@@ -26,14 +30,14 @@ typedef struct Entity_S {
 
 
 	//Actually we want a model, but for now we're gonna call it Mesh
-	Mesh			   *mesh;
-	Texture			   *texture;
-	GFC_Color			color;
+	Mesh				   *mesh;
+	Texture				   *texture;
+	GFC_Color				color;
 
-	GFC_Matrix4			matrix;			//may or may not end up using
-	GFC_Vector3D		position;   /**< Position of my Entity, based on the OBJECT data's 0,0,0 origin */
-	GFC_Vector3D		rotation;
-	GFC_Vector3D		scale;
+	GFC_Matrix4				matrix;			//may or may not end up using
+	GFC_Vector3D			position;   /**< Position of my Entity, based on the OBJECT data's 0,0,0 origin */
+	GFC_Vector3D			rotation;
+	GFC_Vector3D			scale;
 	
 	//	COLLISION:
 
@@ -51,20 +55,22 @@ typedef struct Entity_S {
 
 	//That being said further.. I have no idea how to extract the Center of an OBJ file bc I am SO UNFAMILIAR WITH BLENDER!! WOOPIEE!!
 
-	//GFC_Primitive		collision;  //For later.
-	GFC_Box				bounds;
+	CollisionFilterMask		mask;	 /**only collide when there's overlap*/
+	GFC_Box					bounds;
 
-	Uint16				drawShadow;  // ohhh boy..  Oct 23   a FLAG to draw it. Needs to be set in monster.spawn
-	Uint16				drawBounds;
+	Uint16					drawShadow;  // ohhh boy..  Oct 23   a FLAG to draw it. Needs to be set in monster.spawn
+	Uint16					drawBounds;
 
 	
 	//Physics related:
 	float				maxSpeed;
 	GFC_Vector3D		velocity;
 	float				maxDownwardAccel;
-	GFC_Vector3D		acceleration;
+	float				accelerationFactor;
+	float				acceleration;		/**< Constant acceleartion because I, for the life of me, cannot conceive working with an ACTUAL acceleration vector for any purpose that's not circular motion */
+	GFC_Vector3D		acceleration_vector; /**< In case I... FOR SOME REASON need this??? Or I can use each value as a container for something whacky*/
 
-	void				(*draw)(struct Entity_S *self );
+	void				(*draw)(struct Entity_S *self);
 	void				(*think)(struct Entity_S *self);
 	void				(*update)(struct Entity_S *self);
 
@@ -72,6 +78,7 @@ typedef struct Entity_S {
 	void			   *data;
 	void				(*data_free)(struct Entity_S* self);
 
+	Uint8				doGenericThink;
 	Uint8				doGenericUpdate;
 
 }Entity;
@@ -114,6 +121,33 @@ void entity_configure_from_file(Entity* self, const char* filename);
 */
 void entity_system_set_world();
 
+
+
+/**
+ * @brief: Set the collision Mask of the Entity
+ * @param: self - pointer to ent to set the mask of
+ * @param: collFilterMask - the string value of the mask, as defined in its definition file
+*/
+void entity_set_collision_mask(Entity* self, const char* collFilterMask);
+
+/**
+ * @brief: Use hardcoded values to make the entity bounce back if it hits the edge of the terrain world
+ * @param: ent - pointer to ent that's thinking
+ * @return: 1 if it did leave the world, 0 if it didn't
+*/
+int entity_basic_world_bounds_check(Entity* ent);
+
+/**
+ * @brief: Thinked all the ents :D
+*/
+void entity_system_think_all();
+
+/**
+ * @brief: Update le ents
+*/
+void entity_system_update_all();
+
+
 /**
  * @brief: draw an entity
  * @param: ent - pointer to ent to draw
@@ -127,16 +161,6 @@ void entity_draw(Entity* ent);
  * @param: lightColor - color of the light
 */
 void entity_system_draw_all(GFC_Vector3D lightPos, GFC_Color lightColor);
-
-/**
- * @brief: Thinked all the ents :D
-*/
-void entity_system_think_all();
-
-/**
- * @brief: Update le ents
-*/
-void entity_system_update_all();
 
 
 

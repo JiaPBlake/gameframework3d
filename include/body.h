@@ -8,24 +8,20 @@
 #include "gfc_primitives.h"
 
 
-typedef enum {
-	CFM_none = 0,
-	CFM_Player = 1,
-	CFM_World = 2,
-	CFM_Monster = 4,
-	CFM_Object = 8
-}CollisionFilterMask;
+#include "entity.h"
+
+
 //Makes more sense to have it in here, as opposed to in space.   e.g. If you don't have an appropriate layer, you wouldn't even TEST for overlap
 
 typedef struct Body_S {
 	GFC_TextLine			name;
-	GFC_Vector3D			position;
-	GFC_Vector3D			velocity;
-	GFC_Vector3D			acceleration;
+	Entity					*ent;  //consider getting rid of position and velocity here, and just always using the ent's
+	//GFC_Vector3D			position;
+	//GFC_Vector3D			velocity;
+	//GFC_Vector3D			acceleration;
 	GFC_List			   *volumes;
 
 
-	CollisionFilterMask		 mask;	 /**only collide when there's overlap*/
 	void				   *data;
 	void					(*onCollide)(struct Body_S *self, struct Body_S *other, void *data);
 	// Where each thing will most likely have its own Collision function for its own purposes

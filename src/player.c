@@ -35,7 +35,7 @@ void player_damage(Entity* self, Entity* other, Entity* creit, float damage, Uin
 
 void player_data_free(Entity* self);
 void player_think(Entity* self);
-void player_move(Entity* self);
+void player_move_test(Entity* self);
 
 //if you want to make the player a global entity for other files to access
 Entity* thePlayer = NULL;
@@ -43,7 +43,6 @@ Entity* thePlayer = NULL;
 
 // "Rule of 3"s in programming: if ever we need a constant Constructor -  we'll need a Deconstructor  as well as a co-? Constructor
 typedef struct {
-	float		speedMax; /**<Max speed of the player. So that when Player is in battle, we can change this value to 0 so that they don't move*/
 	Entity		*camera;  //Camera entity that will follow us around. In case I need to access it
 
 }PlayerEntityData;
@@ -254,7 +253,7 @@ void player_set_camera_ent(Entity* self, Entity* cam) {
 	data->camera = cam;
 }
 
-void player_move(Entity *self) {
+void player_move_test(Entity *self) {
 	float move = 3;
 
 	//PLEASE keep in mind that movement should be in my update function... I'm just trying to test the camera rn
@@ -290,16 +289,24 @@ void player_move(Entity *self) {
 void player_think(Entity* self) {
 	
 	//uhhh this is most likely done in Update. Check your notes
-	player_move(self);
+	  // hm.  For some reason  when I put move_test in update,  my movement lags behind a little..
+
+	// FUCK  I think it's because my camera entity doesn't have an update,,
+
 }
 void player_update(Entity* self) {
 	//slog("updating");
+	player_move_test(self);
+
 	if (self->position.z < -30) {
 		slog("I'm negative");
 	}
 	//uhhh this is most likely done in Update. Check your notes
-	//player_move(self);
+	//player_move_test(self);
 }
+
+
+
 
 /*
 int get_player_points(EntityType type) {

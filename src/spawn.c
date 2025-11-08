@@ -36,47 +36,12 @@ typedef struct {
 	{
 		"fierce_wyvern2", //name
 		"def/fierce2.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"fierce_wyvern3", //name
-		"def/fierce3.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"cunning_drake", //name
-		"def/cunning1.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"cunning_wyvern", //name
-		"def/cunning2.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"cunning_raptor", //name
-		"def/cunning_raptor.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"docile_dragon", //name
-		"def/docile.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"docile_amphi", //name
-		"def/docile_amphi.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"docile_wyv", //name
-		"def/docile_wyvern.def", //name of the def file
-		monster_new_entity //assign the spawn function
+		monster_spawn //assign the spawn function
 	},
 	{
 		"alpha_dragon", //name
 		"def/alpha.def", //name of the def file
-		monster_new_entity //assign the spawn function
+		monster_spawn //assign the spawn function
 	},
 	{
 		"cave_f", //name
@@ -109,21 +74,6 @@ typedef struct {
 		item_new_entity //assign the spawn function	
 	},
 	{
-		"item_black_orb", //name  (Name as listed in the .Level file for the World.  Since the WORLD is the one spawning us
-		"item_black_orb", //name of the item again. To be used in the item search function
-		item_new_entity //assign the spawn function	
-	},
-	{
-		"item_tectonic_stone", //name  (Name as listed in the .Level file for the World.  Since the WORLD is the one spawning us
-		"item_tectonic_stone", //name of the item again. To be used in the item search function
-		item_new_entity //assign the spawn function	
-	},
-	{
-		"item_trident", //name  (Name as listed in the .Level file for the World.  Since the WORLD is the one spawning us
-		"item_trident", //name of the item again. To be used in the item search function
-		item_new_entity //assign the spawn function	
-	},
-	{
 		"cave_test", //name
 		"def/cave_test.def", //name of the def file
 		object_new_entity //assign the spawn function
@@ -131,21 +81,6 @@ typedef struct {
 	{
 		"npc_skeleton_1", //name
 		"def/npc_skeleton1.def", //name of the def file
-		npc_new_entity //assign the spawn function
-	},
-	{
-		"npc_skeleton_2", //name
-		"def/npc_skeleton2.def", //name of the def file
-		npc_new_entity //assign the spawn function
-	},
-	{
-		"npc_teacher", //name
-		"def/npc_teacher.def", //name of the def file
-		npc_new_entity //assign the spawn function
-	},
-	{
-		"npc_wall_1", //name
-		"def/npc_wall1.def", //name of the def file
 		npc_new_entity //assign the spawn function
 	},
 	{
