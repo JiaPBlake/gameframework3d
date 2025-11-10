@@ -248,6 +248,7 @@ void projectile_straight_think(Entity* self) {
 void projectile_homing_think(Entity* self) {
 	ProjectileData* data;
 	data = self->data;
+	if (!data->_fired) return;
 
 	//I want this to happen every tick so that I can SET my destination, and work [in the update function] towards getting closer and closer to it every frame
 	data->playerRef = player_get_the();
@@ -273,13 +274,8 @@ void projectile_straight_update(Entity* self) {
 	//slog("PROJECTILE UPDATING");
 
 	if (data->ttl <= 0) {
-		//Remember, entity_free calls the ent's data free function for us.
-		//entity_free(self);
-		
-		//LIED !!   I LIED.    Don't FREE the projectile.  Because then I have to go through the trouble of CONFIGURING ONE AGAIN when I create it... I'm just gonna keep the same dang one and reposition it
 		set_projectile_active(self, 0);
-
-		slog("Projectile (straight) TTL exceeded. Projectile reset");
+		//slog("Projectile (straight) TTL exceeded. Projectile reset");
 		return;
 	}
 
@@ -328,10 +324,13 @@ void projectile_straight_update(Entity* self) {
 void projectile_homing_update(Entity* self) {
 	ProjectileData* data;
 	GFC_Vector3D displacementVector = { 0 };
+	GFC_Vector3D accelScaleUp = {0};
 	float angel;
 	float accel;
 	float speed;
 	data = self->data;
+
+	if (!data->_fired) return;
 
 	if (data->ttl <= 0) {
 		//Remember, entity_free calls the ent's data free function for us.
@@ -346,27 +345,21 @@ void projectile_homing_update(Entity* self) {
 	gfc_vector3d_sub(displacementVector, data->destination, self->position);
 	//gfc_vector3d_angles();
 	//So when I take this displacementVector -- both the DIRECTION I want to move.  AND the stepsize
-	if (data->_targetLocked) {
-		gfc_vector3d_sub(displacementVector, data->destination, self->position);
-		gfc_vector3d_normalize(&displacementVector);
+	
+	gfc_vector3d_sub(displacementVector, data->destination, self->position);
+	gfc_vector3d_normalize(&displacementVector);
 
-		gfc_vector3d_scale(self->velocity, self->velocity, self->accelerationFactor);
-		speed = gfc_vector3d_magnitude(self->velocity);
-		if (speed > self->maxSpeed) {
-			speed = self->maxSpeed;
-			//slog("Max speed hit");
-		}
-
-		//My speed (distance over time) will determine my displacement.  displacementVector is my displacement from here on out
-		gfc_vector3d_scale(displacementVector, displacementVector, speed);
-		gfc_vector3d_add(self->position, self->position, displacementVector);
-
-
+	gfc_vector3d_scale(accelScaleUp, self->acceleration_vector, self->accelerationFactor);
+	gfc_vector3d_add(self->velocity, self->velocity, accelScaleUp);
+	speed = gfc_vector3d_magnitude(self->velocity);  // :(((  in order to scale my movement up, I have no choice but to use square root with this magnitude function :(( fuck
+	if (speed > self->maxSpeed) {
+		speed = self->maxSpeed;
+		//slog("Max speed hit");
 	}
-	// Otherwise, dont' move anywhere
 
-
-
+	//My speed (distance over time) will determine my displacement.  displacementVector is my displacement from here on out
+	gfc_vector3d_scale(displacementVector, displacementVector, speed);
+	gfc_vector3d_add(self->position, self->position, displacementVector);
 
 }
 

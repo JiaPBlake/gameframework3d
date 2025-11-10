@@ -454,7 +454,7 @@ void entity_update(Entity* ent) {
 		//Test to see if my next position would work
 		//gfc_vector3d_add(nextStep, ent->position, ent->velocity);
 		if (entity_world_floor_collision(ent, get_world(), &floorPos)) {
-			slog("Colliding. Setting my z position");
+			//slog("Colliding. Setting my z position"); //JLog
 			//gfc_vector3d_copy(normal, ent->position);
 			//gfc_vector3d_normalize(&normal);
 			//gfc_vector3d_get_directions(normal);

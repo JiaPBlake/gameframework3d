@@ -37,6 +37,12 @@ typedef struct {
 	float			projectileCooldown;
 	float			projectileCounter;
 
+
+	GFC_Vector3D	originalScale;
+	GFC_Vector3D	originalPosition;
+	float			growthFactor;
+	float			maxHeight;
+
 	Entity			*playerRef;
 	void			(*getPlayerRef)(Entity* self);
 	//List of Attacking Moves		should be configured with configure_attack
@@ -215,7 +221,7 @@ void monster_configure(Entity* self, SJson* json) {
 	if (!data) return;
 
 	sj_object_get_float(json, "range", &data->range);
-	
+	data->growthFactor = 0;
 //Determine entity's type
 	data->monsterType = MT_None;
 	//slog("Entity %s Configured to have type none",self->name);
@@ -225,7 +231,7 @@ void monster_configure(Entity* self, SJson* json) {
 		if (gfc_strlcmp(ent_type, "mover") == 0) {
 			slog("Mover monster found: %s. Assigning Type MOVER", self->name);
 			data->monsterType = MT_Mover;
-			self->doGenericUpdate = 1;
+			self->doGenericUpdate = 0;
 			//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
 
 		}
@@ -233,10 +239,7 @@ void monster_configure(Entity* self, SJson* json) {
 		else if (gfc_strlcmp(ent_type, "floor_bound") == 0) {
 			//slog("Projectile monster found: %s", self->name);
 			data->monsterType = MT_Floor;
-			sj_object_get_float(json, "vertical range", &data->verticalRange);
-
-			//slog("Entity %s's type is: %i", self->name, data->monsterType);
-			//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+			sj_object_get_float(json, "vertical_range", &data->verticalRange);
 		}
 		//Projectile enemies move side to side and fire straight-line projectiles at the player
 		else if (gfc_strlcmp(ent_type, "projectile") == 0) {
@@ -275,6 +278,12 @@ void monster_configure(Entity* self, SJson* json) {
 		else if (gfc_strlcmp(ent_type, "tower") == 0) {
 			//slog("Tower monster found: %s. Assigning Type TOWER", self->name);
 			data->monsterType = MT_Tower;
+			sj_object_get_float(json, "vertical_range", &data->verticalRange);
+			sj_object_get_float(json, "growth_factor", &data->growthFactor);
+			sj_object_get_float(json, "max_height", &data->maxHeight);
+			data->originalPosition = self->position;
+			data->originalScale = self->scale;
+
 		}
 		//else if (gfc_strlcmp(ent_type, "item") == 0) {
 		//	//slog("Treasure entity found");
@@ -363,7 +372,6 @@ void monster_think_floor_bound(Entity* self) {
 		data->_targetInRange = 1;
 	}
 	else {
-		// I don't wanna reset my destination vector here...  instead I just want to make sure that: in Update, I don't
 		data->_targetInRange = 0;
 	}
 
@@ -427,7 +435,30 @@ void monster_think_tracker(Entity* self) {
 
 void monster_think_tower(Entity* self) {
 	if (!self || !self->data) return;
-	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
+	GFC_Vector2D planeDistance = { 0 };
+	float distance_away = 0;
+
+	data = self->data;
+
+	data->destination = data->playerRef->position;
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+
+	gfc_vector3d_sub(destinationVector, data->destination, data->originalPosition);
+
+	planeDistance = gfc_vector3dxy(destinationVector);
+	distance_away = gfc_vector2d_magnitude_squared(planeDistance); //Just in case the z component of the 3d one messes with the number
+	//If the player is in range -- where Plane range will be much smaller than vertical range
+	if ((destinationVector.z < data->verticalRange) && (distance_away < (data->range * data->range))) {
+		data->_targetInRange = 1;
+	}
+	else {
+		// I don't wanna reset my destination vector here...  instead I just want to make sure that: in Update, I don't
+		data->_targetInRange = 0;
+	}
+
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
 }
 
 // ===== UPDATE FUNCTIONS =======
@@ -441,7 +472,9 @@ void monster_update_mover(Entity* self) {
 	MonsterEntityData* data;
 	GFC_Vector3D destinationVector = { 0 };
 
+	if (!self) return;
 	data = self->data;
+	if (!self->data) return;
 
 
 	gfc_vector3d_sub(destinationVector, data->destination, self->position);
@@ -466,7 +499,9 @@ void monster_update_floor_bound(Entity* self) {
 	GFC_Vector3D destinationVector = { 0 };
 	GFC_Vector3D floor = { 0 };
 
+	if (!self) return;
 	data = self->data;
+	if (!self->data) return;
 
 	//I want my Floor monsters to just .  be on the floor and chase the player.  so I would call the entity_get_floor(world) function
 
@@ -485,14 +520,16 @@ void monster_update_floor_bound(Entity* self) {
 
 void monster_update_projectile(Entity* self) {
 	MonsterEntityData* data;
+	if (!self) return;
 	data = self->data;
+	if (!self->data) return;
 
 	//If the player is in range   -- I did the math for this if conditional in my Think function. No need to do it here, just access the flag
 	if (data->_targetInRange) { //Move with max speed toward them
 		//slog("in range");
 		//If the flag is 0 (We have not fired the proj), fire it
 		if (!data->_projectileFired) {
-			slog("PEW PEW");
+			//slog("PEW PEW");
 			set_projectile_active(data->projectile, 1);  //Make MY projectile active.
 			data->_projectileFired = 1;
 		}
@@ -506,11 +543,14 @@ void monster_update_projectile(Entity* self) {
 
 }
 
+
+//TODO:  WHEN I DO COLLISION, I have to fUCk with this things bounds :melting:
 void monster_update_tracker(Entity* self) {
 	MonsterEntityData* data;
 	GFC_Vector3D destinationVector = { 0 };
+	if (!self) return;
 	data = self->data;
-
+	if (!self->data) return;
 	//If the player is in range   -- I did the math for this if conditional in my Think function. No need to do it here, just access the flag
 	if (data->_targetInRange) { 
 		//slog("in range");
@@ -531,7 +571,34 @@ void monster_update_tracker(Entity* self) {
 }
 
 void monster_update_tower(Entity* self) {
-	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
+	GFC_Vector3D floor = { 0 };
+	if (!self) return;
+	data = self->data;
+	if (!self->data) return;
+	// hrm.  I have 
+	//gfc_vector3d_sub(destinationVector, data->destination, data->originalPosition);
+
+	//If the player is in range   -- I did the math for this if conditional in my Think function. No need to do it here, just access the flag
+	if (data->_targetInRange) {
+		// I want to stretch myself out to try and hit them.
+		if (self->position.z < data->maxHeight) {
+			self->position.z += data->growthFactor * 2;
+			self->scale.z += data->growthFactor;
+		}
+	}
+	else {
+		//go back down gradually  (this is how I'm gonna do animations... LOL)
+		if (self->position.z > data->originalPosition.z) {
+			self->position.z -= data->growthFactor*2;
+			self->scale.z -= data->growthFactor;
+		}
+		else {
+			self->scale = data->originalScale;
+			self->position = data->originalPosition;
+		}
+	}
 }
 
 // eof

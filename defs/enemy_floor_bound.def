@@ -17,7 +17,7 @@
 
 	"health": 100,
 	"range": 100,
-	"vertical range": 30,
+	"vertical_range": 30,
 	"max_speed": 1,
 	"min_speed": 0.5,
 	"velocity": [ 3, 3, 0 ],
