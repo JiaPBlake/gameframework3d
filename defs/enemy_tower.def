@@ -4,20 +4,22 @@
 	"texture": "models/dino/dino.png",
 	"origin": [ 0, 0, -5 ],
 	"boundingBox": {
-		"m": [ -7, -7, -2 ],
-		"s": [ 7, 7, 5 ]
+		"m": [ -7, -7, -6.8 ],
+		"s": [ 7, 7, 1 ]
 	},
 	"color": [ 200, 150, 0, 255 ],
 	"type": "tower",
 	"mask": "Monster",
 
-	"spawn_position": [ 10, 10, 5 ],
+	"spawn_position": [ -15, -10, 1 ],
 	"spawn_rotation": [ 0, 0, 0 ],
 	"spawn_scale": [ 0.75, 0.75, 0.5 ],
 
 	"health": 100,
-	"range": 75,
-	"vertical range": 100,
+	"range": 50,
+	"vertical_range": 100,
+	"growth_factor": 0.3,
+	"max_height": 300,
 	"max_speed": 1,
 	"min_speed": 0.5,
 	"velocity": [ 3, 3, 0 ],

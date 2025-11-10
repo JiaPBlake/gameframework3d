@@ -11,7 +11,19 @@
 
 		"#COMMENT": "Imagine you have a light that's part of the world! :D",
 		"lightColor": [ 0, 200, 10, 200 ],
-		"lightPos": [ 4, 1, -6 ]
+		"lightPos": [ 4, 1, -6 ],
+
+		"entity_List": [
+			{
+				"name": "player",
+				"position": [ 10, 10, 50, 1 ]
+			},
+			{
+				"name": "enemy_mover",
+				"position": [ -100, -150, 10, 1 ]
+			}
+
+		]
 
 	}
 
