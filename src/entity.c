@@ -16,6 +16,8 @@ typedef struct {
 static EntitySystem entity_system = { 0 };
 static World* theWorld;
 
+static int damageCooldown = 100;
+
 // Forward declaration of clean-up related functions
 void entity_system_close();
 void entity_think(Entity* ent);
@@ -180,6 +182,11 @@ void entity_configure(Entity* self, SJson* json) {
 
 		self->bounds = gfc_box_from_config(config);
 		if (__DEBUG) slog("The Entity `%s`'s bounds have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
+		self->body = body_new();
+		// holy fuck. Body
+		body_set_volume(self->body, &self->bounds);
+		slog("Entity with name '%s' HAS SET ITS BODY!\nx: %f"/*, y: % f, z : % f, w : % f, h : % f, d : % f"*/, self->name, self->body->volume->s.b.x);
+
 
 	}
 	filename = NULL; //reset it highkey. Just in case

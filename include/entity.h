@@ -61,6 +61,8 @@ typedef struct Entity_S {
 	Uint16					drawShadow;  // ohhh boy..  Oct 23   a FLAG to draw it. Needs to be set in monster.spawn
 	Uint16					drawBounds;
 
+	// Each entity will have a Body.  that is just the same thing as it's bounding box
+	Body				*body;
 	
 	//Physics related:
 	float				maxSpeed;

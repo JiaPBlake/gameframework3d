@@ -28,6 +28,18 @@ void space_free(Space* space);
 */
 Space* space_new();
 
+
+/*
+ * @brief Get the static global variable for the active space
+ * @returns a pointer to the active space (NULL if this is not set)
+*/
+Space* get_the_space();
+
+/*
+ * @brief Set the active space
+ * @param - spaceToSet - a pointer to the space to set active
+*/
+void set_the_space(Space* spaceToSet);
 /*
  * @brief Set the number of iterations a Space should use when determining collisions
  * @param space - pointer to the Space

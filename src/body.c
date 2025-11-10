@@ -26,7 +26,7 @@ Body* body_new() {
 			if (!body_system.body_list[i]._inuse) {
 				//Set all the defaults   (We will generate the Matrix on a per-usage basis)
 				body_system.body_list[i]._inuse = 1;
-				
+				slog("Created a new body. Index: %i",i);
 			// I'm going to use a SINGLE box (or.. circle ig) per Body just to be sure this works.  Maybe one day I'll implement more than 1 volume per body.. (I am lying so hard)
 				//body_system.body_list[i].volumes = gfc_list_new(); //TO BE FREED
 				
@@ -69,11 +69,7 @@ void body_system_close() {
 	//free all bodies
 	if (body_system.body_list) {
 		body_free_all();
-	}
-	//free the body list we allocated
-	if (body_system.body_list)
-	{
-		slog("Body_List is STILL here, so I'm going to C free() it");
+		//free the body list we allocated
 		free(body_system.body_list);   //consider adding this line into the first if block,  if the slog hits
 	}
 
@@ -94,7 +90,7 @@ void body_system_init(Uint32 max_bodies) {
 	}
 	body_system.body_max = max_bodies;
 	atexit(body_system_close);
-
+	slog("Body system initialized");
 }
 
 
@@ -102,9 +98,10 @@ void body_system_init(Uint32 max_bodies) {
 // Really consider looking back at how I handled this with Shape ..... ider which file that was in tho ngl to you
 void body_set_volume(Body* b, GFC_Primitive *v) {
 	if (!b || !v) return;
+
+	// Let it be known that the box configures perfectly.  But the type is never properly set considering we just .  magic'd a bigger structure
+	v->type = 5; //bc box equals 5
 	b->volume = v; //Set my volume pointer to the ADDRESS of the Primitive (it will be a box) I just passed in
-
-
 }
 
 //ADD volume was for when I had a LIST of volumeS
@@ -131,9 +128,9 @@ void body_reset_for_updates(Body* b, float factor) {
 	if (!b) return;
 
 	//"It's a new day. I wanna be moving in that direction. Let's go:
-	gfc_vector3d_scale(b->stepPosition, b->ent->position, factor);
-	gfc_vector3d_scale(b->stepVelocity, b->ent->velocity, factor);
-	b->stopped = 0;
+	gfc_vector3d_scale(b->stepPosition, b->position, factor);
+	gfc_vector3d_scale(b->stepVelocity, b->velocity, factor);
+	b->_stopped = 0;
 }
 
 

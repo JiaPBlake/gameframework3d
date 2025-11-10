@@ -5,6 +5,7 @@
 #include "gfc_color.h"
 
 #include "gf3d_mesh.h"
+#include "space.h"
 
 typedef struct {
 	GFC_TextLine		name;
@@ -17,6 +18,7 @@ typedef struct {
 	GFC_Vector3D		lightPos;
 	//down the road:
 	GFC_List			*entity_list; /**<List of entities to be contained in our world*/
+	Space				*space;
 
 }World;
 

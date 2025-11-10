@@ -43,6 +43,8 @@ void projectile_straight_update(Entity* self);
 void projectile_homing_think(Entity* self);
 void projectile_homing_update(Entity* self);
 
+// Forward Declareations ^
+
 void projectile_data_free(Entity* self) {
 	//slog("Made it to the projectile_data_free function even though it's a void pointer");
 	if ((!self) || (!self->data)) return;
@@ -107,12 +109,12 @@ void projectile_configure(Entity* self, SJson* json) {
 	gfc_vector3d_copy(data->originalScale, self->scale);
 	gfc_vector3d_copy(data->originalVelocity, self->velocity);
 
-	slog("Configuring Projectile's data");
+	//slog("Configuring Projectile's data"); //J Log
 	sj_object_get_int(json, "TTL", &ttl);
 	data->ttl = ttl;
 	data->time = data->ttl;
 	data->accel_seconds = self->accelerationFactor;
-	if (data->ttl) slog("The projectile's TTL is: %i",data->ttl);
+	//if (data->ttl) slog("The projectile's TTL is: %i",data->ttl); //J Log
 
 	//Determine entity's type
 	data->projType = PT_None;
@@ -179,6 +181,8 @@ Entity* projectile_new_entity(Entity *parent, const char* filename) // Yeah I'll
 
 	projectile_configure(self, json);
 	slog("The configured projectile has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
+
+	space_add_body(get_the_space(), self->body);
 	return self;
 }
 

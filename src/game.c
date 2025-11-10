@@ -26,10 +26,13 @@
 #include "entity.h"
 #include "monster.h"
 
-//J add: Week 7 - Oct 16
-#include "world.h"
+//J add:
 #include "camera_entity.h"
 #include "player.h"
+//J add: Week 7 - Oct 16
+#include "world.h"
+//J add: Nov 9 (early morning Nov 10)  oh boy here we go.
+//#include "body.h"   body is in -> space -> in world
 
 extern int __DEBUG;
 
@@ -69,6 +72,7 @@ int main(int argc,char *argv[])
     //World:
     World* world;
     GFC_Vector3D contact;
+    Space* theSpace;
 
     //Player:   I wanna test player
     //Entity *player;
@@ -93,7 +97,7 @@ int main(int argc,char *argv[])
             // I mean--  really this depends on which structure tries to be configured first,, Ent's will be configured,  and in ent_configure, the pre-xistinbody will be set up with
         //yeahh and then when I clean it up too,  Ent's will go first, which will Free the ent's Body.  So if body_system_close() was incorrectly called BEFORE ent tries to do that, things will go wrong
 
-    //body_system_init(200);   oh shit.  I mean Space. lol same difference
+    body_system_init(200);  // oh shit.  I mean Space. lol same difference
 
     entity_system_init(200);
     
@@ -129,9 +133,9 @@ int main(int argc,char *argv[])
     slog("Skybox Mesh & Texture loaded");
 
     world = world_load("defs/testLevel.def");
-
+    theSpace = get_the_space();
     //monster_spawn(testMonster2SpawnLoc, "defs/enemy_mover.def");
-
+    slog("The space actually has: %i bodies", gfc_list_get_count(theSpace->bodies));
     slog("Beginning game loop");
     // main game loop    
     while(!_done)

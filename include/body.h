@@ -8,7 +8,7 @@
 #include "gfc_primitives.h"
 
 
-#include "entity.h"
+//#include "entity.h"
 
 
 //Makes more sense to have it in here, as opposed to in space.   e.g. If you don't have an appropriate layer, you wouldn't even TEST for overlap
@@ -16,10 +16,12 @@
 typedef struct Body_S {
 	GFC_TextLine			name;
 	Uint8					_inuse;  //Because I AM making a management system for Bodies
-	Entity					*ent;	 /**<Refernce to the Entity this Body belongs to*/  //consider getting rid of position and velocity here, and just always using the ent's
-	//GFC_Vector3D			position;
-	//GFC_Vector3D			velocity;
-	//GFC_Vector3D			acceleration;
+	//Entity					*ent;	 /**<Refernce to the Entity this Body belongs to*/  //consider getting rid of position and velocity here, and just always using the ent's
+	//oh good god. this causes a circular dependency .  nvm. Just gonna have to keep updating position and whatnot when I test it FROM entity.. or,, where ever
+
+	GFC_Vector3D			position;
+	GFC_Vector3D			velocity;
+	GFC_Vector3D			acceleration;
 	
 	
 	// ==== Bounding stuff
@@ -34,10 +36,10 @@ typedef struct Body_S {
 
 
 	// Instead of taking one giant leap to the place I want ot end up,  I am going to divide it into smaller steps -- like a tenth, and make little baby 
-	GFC_Vector3D	stepPosition;	//where I am at that particular step -- every iteration FROM point a to goal endpoint b
-	GFC_Vector3D	stepVelocity;	//and how fast it's moving at that particular step
+	GFC_Vector3D		stepPosition;	//where I am at that particular step -- every iteration FROM point a to goal endpoint b
+	GFC_Vector3D		stepVelocity;	//and how fast it's moving at that particular step
 
-	Uint8			stopped;
+	Uint8				_stopped;
 }Body;
 
 // in GFC list there's a   'gfc_work_function'  that's a type definition   ??

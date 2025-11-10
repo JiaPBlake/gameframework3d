@@ -2,6 +2,8 @@
 
 #include "space.h"
 
+static Space* theSpace;
+
 void space_step(Space* space);
 
 // Mainly to free all the different Lists that the Space has
@@ -20,7 +22,11 @@ void space_free(Space* space) {
 
 	// ...  hmm. no. Because if Bodies are bound to a Space, then I want them to be cleaned up when the space is.  And I know I said I wasn't doing multiple worlds/levels but.. just in case
 	// so I'm going to make a Manager for Bodies.  Such that I can clean up my whole list of them when needed.
+
 	if (space->bodies) gfc_list_delete(space->bodies);
+	
+	// :|  matter of fact. I'll just leave it to the manager, yeah.  Do NOT attempt to free_all bodies here
+	
 	//if (space->staticBodies) gfc_list_delete(space->staticBodies);
 
 	
@@ -32,16 +38,27 @@ Space* space_new(){
 	Space *space;
 
 	space = gfc_allocate_array(sizeof(Space), 1);
-
+	if (!space) {
+		slog("Space was not able to be allocated");
+	}
 	space->StaticMeshes = gfc_list_new();
 	space->bodies = gfc_list_new();
 	//space->staticBodies = gfc_list_new();  //I'm not using static bodies
 
 	space->iterations = 1; //Just set default values.  Upon getting the returned 'space',  you can then set_iterations() later
 	space->steps = 1;
+	theSpace = space;
 	return space;
 }
 
+Space* get_the_space() {
+	return theSpace;
+}
+
+
+void set_the_space(Space* spaceToSet) {
+	theSpace = spaceToSet;
+}
 
 void space_set_iterations(Space *space, Uint32 iterations){
 	if (!space) return;
@@ -105,8 +122,18 @@ void space_step(Space* space){
 
 
 void space_add_body(Space *space, Body *body) {
-	if ((!space) || (!space->bodies) || (!body)) return;
+	if ((!space)) return;
+	if (!space->bodies) {
+		slog("The space has no list of bodies");
+		return;
+	}
+	if (!body) {
+		slog("No body provided to add to the space");
+		return;
+	}
+
 	gfc_list_append(space->bodies, body);
+	slog("Body added to list");
 }
 
 /*void space_add_static_body(Space* space, Body* body) {

@@ -10,7 +10,6 @@
 #include "entity.h" //for entitiy draw
 #include "spawn.h" //Also includes entity
 #include "world.h"
-#include "space.h"
 
 extern int __DEBUG;
 static World* theWorld;
@@ -38,10 +37,20 @@ void world_free(World* world) {
 		gfc_list_delete(world->entity_list); //delete the GFC_List itself
 	}*/
 
+
 	if (world->entity_list) {
 		slog("Freeing the world's entity list");
 		gfc_list_delete(world->entity_list);
 	}
+
+	//BY the gods. PLEASE.    ok. Entities will try to clean up their bodies. So clean ENTS FIRST  so that space doesn't fuck with ent
+	// well-- I don't even free entities in THIS function but uhhh. Yeah. Just to be safe
+	if (world->space) {
+		slog("Freeing the world's Space");
+		space_free(world->space);
+		slog("World's Space freed");
+	}
+
 	free(world);
 	world = NULL;
 }
@@ -130,7 +139,7 @@ World* world_load(const char* filename) {
 	const char* str;
 
 	//For entity list:
-	int i, entCount;
+	int i, c, entCount;
 	SJson* entList, * enty;
 	const char* ent_name = NULL;
 	Entity* ent = NULL;
@@ -203,6 +212,9 @@ World* world_load(const char* filename) {
 
 	if (__DEBUG) slog("World with obj file name: %s should have been loaded", str);
 	
+	space = space_new();
+	world->space = space;
+
 	// ==================   ENTITY LIST
 	world->entity_list = gfc_list_new();
 	if (!world->entity_list) {
@@ -241,25 +253,35 @@ World* world_load(const char* filename) {
 
 			//else { slog("Enty index #%i not found. Not spawning", i); }
 		}
+		slog("World's entity list should be: %i long", gfc_list_get_count(world->entity_list));
 	}
 	
 	// =============
 	// Configuring Objects and whatnot
-	/*
-	space = space_new();
+	
+	// Because of the way I do this,,,  The projectile's bodies - which are added IN the Projectile_new_entity() function - will be added before the normal entities' bodies.
+			// I COULD change it so that new normal entities do the same thing (stick it in their configure) but... hrm. idk !
 	if (space) {
 		space_set_iterations(space, 5);
+		slog("Space iterations set");
 		gfc_list_append(space->StaticMeshes, world->terrain);
-			
-
+		
+		// Like..  I COULD consider moving this. and not iteration through the final list here,  and instead add bodies along the way as I configure each. But we'll see
+		c = gfc_list_get_count(world->entity_list);
+		slog("C is equal to: %i", c);
 		//For all the entities:
-		space_add_body(Space *space, Body *body);
-
+		for (i = 0; i<c; i++) {
+			ent = (Entity *)gfc_list_get_nth(world->entity_list, i);
+			space_add_body(space, ent->body);
+		}
+		slog("The Space should have %i (normal entity) bodies", gfc_list_get_count(space->bodies));
 		//For any static entities:
 
-		
 	}
-	*/
+	else {
+		slog("Space was not made for the world");
+		world->space = NULL;
+	}
 
 
 	theWorld = world;
