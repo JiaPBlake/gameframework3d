@@ -4,13 +4,13 @@
 	"texture": "models/dino/dino.png",
 	"origin": [ 0, 0, -5 ],
 	"boundingBox": {
-		"m": [ -7, -7, -2 ],
-		"s": [ 7, 7, 5 ]
+		"m": [ -7, -7, -6.8 ],
+		"s": [ 7, 7, 1 ]
 	},
 	"color": [ 47, 10, 107, 255 ],
 	"mask": "Player",
 
-	"spawn_position": [ 40, 50, 10 ],
+	"spawn_position": [ 0, 0, 10 ],
 	"spawn_rotation": [ 0, 0, 0 ],
 	"spawn_scale": [ 1, 1, 1 ],
 

@@ -28,7 +28,14 @@ typedef struct {
 	GFC_List		*pathToPlayer; //list of world coordinates to the player  :0 woah
 	MonsterType		 monsterType;   //specific to the monster.  and NO ONE outside the Monster world needs to know what these are
 	GFC_Vector3D	 destination;
+	float			 range;
+	float			 verticalRange;
+	Uint8			_targetInRange;
+	
 	Entity			*projectile;
+	Uint8			_projectileFired;
+	float			projectileCooldown;
+	float			projectileCounter;
 
 	Entity			*playerRef;
 	void			(*getPlayerRef)(Entity* self);
@@ -113,15 +120,15 @@ void monster_set_type(Entity* self, MonsterType typeValue) {
 	data->monsterType = typeValue;
 }
 
-void monster_spawn(Entity* self, const char* filename) {
+Entity* monster_spawn(GFC_Vector4D position, const char* filename) {
+	Entity* self;
 	SJson* json;
 	MonsterEntityData* data;
 
 	self = entity_new();
-	if (!self) return;
+	if (!self) return NULL;
 	json = sj_load(filename);
-	if (!json) return;
-
+	if (!json) return NULL;
 	data = gfc_allocate_array(sizeof(MonsterEntityData), 1);
 	if (!data) {
 		slog("Monster entity could not allocate any data");
@@ -133,25 +140,31 @@ void monster_spawn(Entity* self, const char* filename) {
 
 	self->think = monster_think_generic;
 	self->update = monster_update_generic;
-
 	monster_configure(self, json);
 	slog("Monster with name, '%s' fully configured", self->name);
+	// Just in case this somehow either 1)  doesn't work to begin with,  or 2) gets messed up after Monster_configure ation
 	if (!data->playerRef) {
 		slog("PLAYER REFERENCE FOR THE MONSTER, '%s' COULD NOT BE FOUND", self->name);
 	}
 
-	sj_free(json);
+	//position override from the parameters:
+	if (position.w > 0) { //if position is a negative vector, don't override, just use the one from the def file
+		//slog("Position override for Monster %s.  Should be at X position: %f",self->name, position.x);
+		gfc_vector3d_copy(self->position, gfc_vector4dxyz(position));
+	}
 
+	sj_free(json);
+	return self;
 }
 
 void monster_configure_behavior_functions(Entity* self) {
 	MonsterEntityData* data;
 	if ((!self) || (!self->data)) return;
 	data = self->data;
-	slog("About to configure the monster's behavior functions");
+	//slog("About to configure the monster's behavior functions");
 	//Else if because it can only have one think funciton..  I doubt I'm going to have any monsters with type 'all', but even if I do I shouldn't try to assign more than 1 think function
 	if ( data->monsterType & MT_Mover ) {
-		slog("Mover monster found: %s. Setting Think and Update", self->name);
+		//slog("Mover monster found: %s. Setting Think and Update", self->name);
 		
 		self->think = monster_think_mover;
 		self->update = monster_update_mover;
@@ -159,31 +172,27 @@ void monster_configure_behavior_functions(Entity* self) {
 
 	}
 	else if (data->monsterType & MT_Floor) {
-		slog("Floor monster found: %s. Setting Think and Update", self->name);
+		//slog("Floor monster found: %s. Setting Think and Update", self->name);
 
 		self->think = monster_think_floor_bound;
 		self->update = monster_update_floor_bound;
-
-		//slog("Entity %s's type is: %i", self->name, data->monsterType);
-		//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
 	}
 	else if (data->monsterType & MT_Projectile ) {
-		slog("Projectile monster found: %s. Setting Think and Update", self->name);
+		//slog("Projectile monster found: %s. Setting Think and Update", self->name);
 		
 		self->think = monster_think_projectile;
 		self->update = monster_update_projectile;
-
-		//slog("Entity %s's type is: %i", self->name, data->monsterType);
-		//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+		slog("The Projectile entity's Think and Update function have been set");
+		
 	}
 	else if (data->monsterType & MT_Tracker ) {
-		slog("Tracking monster found: %s. Setting Think and Update", self->name);
+		//slog("Tracking monster found: %s. Setting Think and Update", self->name);
 		
 		self->think = monster_think_tracker;
 		self->update = monster_update_tracker;
 	}
 	else if (data->monsterType & MT_Tower) {
-		slog("Tracking monster found: %s. Setting Think and Update", self->name);
+		//slog("Tracking monster found: %s. Setting Think and Update", self->name);
 
 		self->think = monster_think_tower;
 		self->update = monster_update_tower;
@@ -195,15 +204,18 @@ void monster_configure_behavior_functions(Entity* self) {
 //   e.g: (self, "defs/enemy_mover.def");
 void monster_configure(Entity* self, SJson* json) {
 	if ((!self) || (!json)) return;
+	
+	GFC_Vector3D anglesTest = { 0 };
+
 	MonsterEntityData* data;
 	const char* ent_type = { 0 };
-	
 	entity_configure(self, json);
 	//slog("Entity configured. Back in monster");
 	data = self->data;
 	if (!data) return;
 
-
+	sj_object_get_float(json, "range", &data->range);
+	
 //Determine entity's type
 	data->monsterType = MT_None;
 	//slog("Entity %s Configured to have type none",self->name);
@@ -213,6 +225,7 @@ void monster_configure(Entity* self, SJson* json) {
 		if (gfc_strlcmp(ent_type, "mover") == 0) {
 			slog("Mover monster found: %s. Assigning Type MOVER", self->name);
 			data->monsterType = MT_Mover;
+			self->doGenericUpdate = 1;
 			//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
 
 		}
@@ -220,6 +233,7 @@ void monster_configure(Entity* self, SJson* json) {
 		else if (gfc_strlcmp(ent_type, "floor_bound") == 0) {
 			//slog("Projectile monster found: %s", self->name);
 			data->monsterType = MT_Floor;
+			sj_object_get_float(json, "vertical range", &data->verticalRange);
 
 			//slog("Entity %s's type is: %i", self->name, data->monsterType);
 			//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
@@ -228,14 +242,34 @@ void monster_configure(Entity* self, SJson* json) {
 		else if (gfc_strlcmp(ent_type, "projectile") == 0) {
 			//slog("Projectile monster found: %s", self->name);
 			data->monsterType = MT_Projectile;
+			sj_object_get_float(json, "projectile_cooldown", &data->projectileCooldown);
+			slog("The projectile monster with name '%s' has a Projectile Cooldown set to %f",self->name, data->projectileCooldown);
+			slog("Creating the Projectile monster's projectile ENTITY now:");
+			data->projectile = projectile_new_entity(self, "defs/projectile_straight.def");
 
-			//slog("Entity %s's type is: %i", self->name, data->monsterType);
-			//if (data->monsterType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
+
+			//==============  TESTING ANGLES ======================
+			/*slog("The rotation vector is:  x: %f, y: %f, z: %f", self->rotation.x, self->rotation.y, self->rotation.z);
+			slog("The rotation degrees r:  x: %f, y: %f, z: %f",self->rotation.x*GFC_RADTODEG, self->rotation.y * GFC_RADTODEG, self->rotation.z * GFC_RADTODEG);
+			gfc_vector3d_angles(self->rotation, &anglesTest);
+			slog("The value of anglesTest: x: %f, y: %f, z: %f", anglesTest.x, anglesTest.y, anglesTest.z);
+			*/
+
+			data->_projectileFired = 0;
+			data->projectileCounter = 0;
 		}
 		//Tracker enemies are stationary, fire heat-syncing (tracking) projectiles.
 		else if (gfc_strlcmp(ent_type, "tracker") == 0) {
 			slog("Tracker monster found: %s. Assigning Type TRACKER", self->name);
 			data->monsterType = MT_Tracker;
+			sj_object_get_float(json, "projectile_cooldown", &data->projectileCooldown);
+
+			data->projectile = projectile_new_entity(self, "defs/projectile_tracking.def");
+
+			data->_projectileFired = 0;
+			data->projectileCounter = 0;
+
+
 		}
 		//'Tower' enemies are monsters that stay burrowed under the ground, and will shoot up, vertically, to try and pierce the play once they cross into the enemy's range
 		else if (gfc_strlcmp(ent_type, "tower") == 0) {
@@ -265,7 +299,7 @@ void monster_configure(Entity* self, SJson* json) {
 	else {
 		slog("Monster type could not be read from the json");
 	}
-
+	self->data = data; //I literally don't HAVE to do this but something in my brain flags me when I don't have the line here.
 }
 
 
@@ -288,27 +322,111 @@ void monster_think_generic(Entity* self) {
 
 
 void monster_think_mover(Entity* self) {	
+	if (!self || !self->data) return;
 	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
+
 	data = self->data;
+
 	data->destination = data->playerRef->position;
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+
+	gfc_vector3d_sub(destinationVector, data->destination, self->position);
+	//If the player is in range
+	if (gfc_vector3d_magnitude_squared(destinationVector) < (data->range * data->range)) {
+		data->_targetInRange = 1;
+	}
+	else {
+		data->destination = gfc_vector3d(0, 0, 2);
+		data->_targetInRange = 0;
+	}
+	
 	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
 }
 
 void monster_think_floor_bound(Entity* self) {
-	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+	if (!self || !self->data) return;
+	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
+	float distance_away = 0;
+
+	data = self->data;
+
+	data->destination = data->playerRef->position;
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+
+	gfc_vector3d_sub(destinationVector, data->destination, self->position);
+
+	distance_away = gfc_vector3d_magnitude_squared(destinationVector);
+	//If the player is in range -- especially the vertical range bc this one is bound to the floor anyway, no use trying to chase when they're all the way in the air
+	if ( (destinationVector.z < data->verticalRange) && (distance_away < (data->range * data->range))) {
+		data->_targetInRange = 1;
+	}
+	else {
+		// I don't wanna reset my destination vector here...  instead I just want to make sure that: in Update, I don't
+		data->_targetInRange = 0;
+	}
+
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
 }
 
 void monster_think_projectile(Entity* self) {
-	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+	if (!self || !self->data) return;
+	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
+
+	data = self->data;
+
+	data->destination = data->playerRef->position;
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+
+	gfc_vector3d_sub(destinationVector, data->destination, self->position);
+	//If the player is in range
+	if (gfc_vector3d_magnitude_squared(destinationVector) < (data->range * data->range)) {
+		data->_targetInRange = 1;
+	}
+	else {
+		data->_targetInRange = 0;
+	}
+
+
+	if (data->projectileCounter >= 0) {
+		data->projectileCounter--;
+	}
+
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+
 }
 
 // Projectile-based tracking
 void monster_think_tracker(Entity* self) {
+	if (!self || !self->data) return;
 	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
 	data = self->data;
+
+	data->destination = data->playerRef->position;
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
+
+	gfc_vector3d_sub(destinationVector, data->destination, self->position);
+	//If the player is in range
+	if (gfc_vector3d_magnitude_squared(destinationVector) < (data->range * data->range)) {
+		data->_targetInRange = 1;
+	}
+	else {
+		data->_targetInRange = 0;
+	}
+
+
+	if (data->projectileCounter >= 0) {
+		data->projectileCounter--;
+	}
+
+	//slog("Destination's coord's:  x: %f,  y: %f,  z: %f", data->destination.x, data->destination.y, data->destination.z);
 }
 
 void monster_think_tower(Entity* self) {
+	if (!self || !self->data) return;
 	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
 }
 
@@ -320,45 +438,96 @@ void monster_update_generic(Entity* self) {
 
 //and then his Update function is just the foor test.
 void monster_update_mover(Entity* self) {
-	//I want my Floor monsters to just .  be on the floor and chase the player.  so I would call the entity_get_floor(world) function
 	MonsterEntityData* data;
 	GFC_Vector3D destinationVector = { 0 };
 
 	data = self->data;
 
+
 	gfc_vector3d_sub(destinationVector, data->destination, self->position);
-	//If the player is in range
-	if (gfc_vector3d_magnitude_squared(destinationVector) > 25) {
-		gfc_vector3d_normalize(&destinationVector);
+	gfc_vector3d_normalize(&destinationVector);
+
+	//If the player is in range   -- I did the math for this if conditional in my Think function. No need to do it here, just access the flag
+	if (data->_targetInRange) { //Move with max speed toward them
 		gfc_vector3d_scale(destinationVector, destinationVector, self->maxSpeed);
-		gfc_vector3d_add(self->position, self->position, destinationVector);
 	}
+	//Move to the origin, slower
+	else {
+		//Move with acceleration = 0.  Constant REALLY SLOW speed
+		gfc_vector3d_scale(destinationVector, destinationVector, self->minSpeed);
+	}
+	gfc_vector3d_add(self->position, self->position, destinationVector);
 
 	// Otherwise, dont' move anywhere
 }
 
 void monster_update_floor_bound(Entity* self) {
-	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
-}
-
-void monster_update_projectile(Entity* self) {
-	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
-}
-
-void monster_update_tracker(Entity* self) {
-	//I want my Floor monsters to just .  be on the floor and chase the player.  so I would call the entity_get_floor(world) function
 	MonsterEntityData* data;
 	GFC_Vector3D destinationVector = { 0 };
+	GFC_Vector3D floor = { 0 };
 
 	data = self->data;
 
-	gfc_vector3d_sub(destinationVector, self->position, data->destination);
-	if (gfc_vector3d_magnitude_squared(destinationVector) > 25) {
+	//I want my Floor monsters to just .  be on the floor and chase the player.  so I would call the entity_get_floor(world) function
+
+	//If the player is in range   -- I did the math for this if conditional in my Think function. No need to do it here, just access the flag
+	if (data->_targetInRange) {  //Move with max speed toward them
+		gfc_vector3d_sub(destinationVector, data->destination, self->position);
 		gfc_vector3d_normalize(&destinationVector);
 		gfc_vector3d_scale(destinationVector, destinationVector, self->maxSpeed);
 		gfc_vector3d_add(self->position, self->position, destinationVector);
+		floor = entity_get_floor_position();
+		self->position.z = floor.z;
 	}
+
 	// Otherwise, dont' move anywhere
+}
+
+void monster_update_projectile(Entity* self) {
+	MonsterEntityData* data;
+	data = self->data;
+
+	//If the player is in range   -- I did the math for this if conditional in my Think function. No need to do it here, just access the flag
+	if (data->_targetInRange) { //Move with max speed toward them
+		//slog("in range");
+		//If the flag is 0 (We have not fired the proj), fire it
+		if (!data->_projectileFired) {
+			slog("PEW PEW");
+			set_projectile_active(data->projectile, 1);  //Make MY projectile active.
+			data->_projectileFired = 1;
+		}
+	}
+	//else slog("NOTTTTTTTT in range");
+	//Once the cooldown is done,   and projectile is fired,  reset it to give us grace before we create a new one
+	if (data->projectileCounter <= 0 && data->_projectileFired) {
+		data->_projectileFired = 0;  //If the cooldown is done.  We can fire another one
+		data->projectileCounter = data->projectileCooldown; //reset the counter to be the cooldown specified in the def file
+	}
+
+}
+
+void monster_update_tracker(Entity* self) {
+	MonsterEntityData* data;
+	GFC_Vector3D destinationVector = { 0 };
+	data = self->data;
+
+	//If the player is in range   -- I did the math for this if conditional in my Think function. No need to do it here, just access the flag
+	if (data->_targetInRange) { 
+		//slog("in range");
+		
+		//If the flag is 0 (We have not fired the proj), fire it
+		if (!data->_projectileFired) {
+			slog("PEW PEW - TRACKING");
+			set_projectile_active(data->projectile, 1);  //Make MY projectile active.
+			data->_projectileFired = 1;
+		}
+	}
+	//Once the cooldown is done,   and projectile is fired,  reset it to give us grace before we create a new one
+	if (data->projectileCounter <= 0 && data->_projectileFired) {
+		data->_projectileFired = 0;  //If the cooldown is done.  We can fire another one
+		data->projectileCounter = data->projectileCooldown; //reset the counter to be the cooldown specified in the def file
+	}
+
 }
 
 void monster_update_tower(Entity* self) {

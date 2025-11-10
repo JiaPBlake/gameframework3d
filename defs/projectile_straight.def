@@ -1,0 +1,26 @@
+{
+	"name": "projectile_straight_test",
+	"mesh": "models/dino/dino.obj",
+	"texture": "models/dino/dino.png",
+	"origin": [ 0, 0, -5 ],
+	"boundingBox": {
+		"m": [ -4, -4, -0.5 ],
+		"s": [ 4, 4, 1 ]
+	},
+	"color": [ 25, 10, 255, 255 ],
+	"type": "straight",
+	"mask": "Projectile",
+	"TTL": 160,
+
+	"spawn_position": [ 0, 0, 0 ],
+	"spawn_rotation": [ 0, 90, 0 ],
+	"spawn_scale": [ 0.5, 0.75, 0.1 ],
+
+	"health": 100,
+	"max_speed": 5,
+	"velocity": [ 0.25, 0.25, 0 ],
+	"max_downward_acceleration": 2,
+	"acceleration factor": 2000,
+	"acceleration": 2,
+	"acceleration_vector": [ 2, 2, 2 ]
+}

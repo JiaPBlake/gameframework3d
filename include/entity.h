@@ -64,6 +64,7 @@ typedef struct Entity_S {
 	
 	//Physics related:
 	float				maxSpeed;
+	float				minSpeed;
 	GFC_Vector3D		velocity;
 	float				maxDownwardAccel;
 	float				accelerationFactor;
@@ -122,6 +123,7 @@ void entity_configure_from_file(Entity* self, const char* filename);
 void entity_system_set_world();
 
 
+// ==========  Collision =============
 
 /**
  * @brief: Set the collision Mask of the Entity
@@ -136,6 +138,23 @@ void entity_set_collision_mask(Entity* self, const char* collFilterMask);
  * @return: 1 if it did leave the world, 0 if it didn't
 */
 int entity_basic_world_bounds_check(Entity* ent);
+
+/**
+ * @brief: Set the floor position. Upon colliding with the floor, this function also takes on the responsibility of setting their position to be just above the floor.
+ * @param: ent - pointer to ent
+ * @param: world - pointer to the world
+ * @contactPoint - Pointer to the vector output you'd like to use to store the contact point of the collision
+ * @return: 1 if the entity collided anywhere with the ground, 0 if it didn't
+*/
+Uint8 entity_world_floor_collision(Entity* ent, World* world, GFC_Vector3D* contactPoint);
+
+
+/**
+ * @brief: GET the (z, mainly) position of the floor
+ * @return: The vector representing the world's floor
+*/
+GFC_Vector3D entity_get_floor_position();
+
 
 /**
  * @brief: Thinked all the ents :D

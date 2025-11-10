@@ -21,6 +21,8 @@ void entity_system_close();
 void entity_think(Entity* ent);
 void entity_configure(Entity* self, SJson* json);
 
+void entity_stay_in_world_bounds(Entity* ent);
+
 Entity* entity_new() {
 	int i;
 
@@ -116,22 +118,22 @@ void entity_system_init(Uint32 max_ents) {
 void entity_set_collision_mask(Entity* self, const char* collFilterMask) {
 	if (gfc_strlcmp(collFilterMask, "Player") == 0) {
 		//slog("Entity with name: %s, has mask Player", self->name);
-		self->mask = CFM_Player;
+		self->mask |= CFM_Player;
 		//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
 
 	}
 	if (gfc_strlcmp(collFilterMask, "World") == 0) {
-		slog("Entity with name: %s, has mask World", self->name);
-		self->mask = CFM_World;
+		//slog("Entity with name: %s, has mask World", self->name);
+		self->mask |= CFM_World;
 
 	}
 	if (gfc_strlcmp(collFilterMask, "Monster") == 0) {
-		slog("Entity with name: %s, has mask Monster", self->name);
-		self->mask = CFM_Monster;
+		//slog("Entity with name: %s, has mask Monster", self->name);
+		self->mask |= CFM_Monster;
 	}
 	if (gfc_strlcmp(collFilterMask, "Projectile") == 0) {
-		slog("Entity with name: %s, has mask Projectile", self->name);
-		self->mask = CFM_Projectile;
+		//slog("Entity with name: %s, has mask Projectile", self->name);
+		self->mask |= CFM_Projectile;
 	}
 
 }
@@ -177,7 +179,7 @@ void entity_configure(Entity* self, SJson* json) {
 		//  DO NOT !! Free 'config'.  Freeing this causes the overall json to be un-freeable, because a portion of the json is gone once you free `config`.
 
 		self->bounds = gfc_box_from_config(config);
-		slog("The Entity `%s`'s boundd have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
+		if (__DEBUG) slog("The Entity `%s`'s bounds have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
 
 	}
 	filename = NULL; //reset it highkey. Just in case
@@ -212,14 +214,15 @@ void entity_configure(Entity* self, SJson* json) {
 	if (__DEBUG) slog("Position:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
 
 	sj_object_get_vector3d(json, "spawn_rotation", &vec);
-	self->rotation = vec;
-	if (__DEBUG) slog("Spawn rotation:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
+	self->rotation = gfc_vector3d(vec.x*GFC_DEGTORAD, vec.y * GFC_DEGTORAD, vec.z * GFC_DEGTORAD);
+	if (__DEBUG) slog("Spawn rotation:\t x: %f, y: %f, z: %f", self->rotation.x, self->rotation.y, self->rotation.z);
 
 	sj_object_get_vector3d(json, "spawn_scale", &vec);
 	self->scale = vec;
 	if (__DEBUG) slog("Spawn Scale:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
 
 	sj_object_get_float(json, "max_speed", &self->maxSpeed);
+	sj_object_get_float(json, "min_speed", &self->minSpeed);
 	sj_object_get_float(json, "max_downward_acceleration", &self->maxDownwardAccel);
 	sj_object_get_float(json, "acceleration factor", &self->accelerationFactor);
 	sj_object_get_float(json, "acceleration", &self->acceleration);
@@ -339,13 +342,43 @@ int entity_basic_world_bounds_check(Entity* ent) {
 	if (!ent || !ent->_inuse) return;
 	//GFC_Vector3D negate;
 	//GFC_Vector3D normal;  //I was thinking about doing something with the normals but.. meh
+	World* world = get_world();
+	if (!world) return;
 
-	if ((ent->position.x > 300 || ent->position.x < -300) || (ent->position.y > 300 || ent->position.y < -300) || (ent->position.z > 450 || ent->position.z < -150)) {
+	if ((ent->position.x > -world->worldBounds.x || ent->position.x < world->worldBounds.x) || (ent->position.y > -world->worldBounds.y || ent->position.y < -world->worldBounds.y) || (ent->position.z > -world->worldBounds.z || ent->position.z < world->worldBounds.z)) {
 		return 1;
 	}
 	else {
 		return 0;
 	}
+}
+
+void entity_stay_in_world_bounds(Entity* ent) {
+	if (!ent || !ent->_inuse) return;
+	World* world = get_world();
+	if (!world) return;
+
+	if (ent->position.x > -world->worldBounds.x) {
+		ent->position.x = -world->worldBounds.x + ent->bounds.x;
+		slog("STOP RIGHT THERE CRIMINAL SCUM");
+	}
+	if (ent->position.x < world->worldBounds.x) {
+		ent->position.x = world->worldBounds.x - ent->bounds.x;
+		slog("STOP RIGHT THERE CRIMINAL SCUM!");
+	}
+	if (ent->position.y > -world->worldBounds.y) {
+		ent->position.y = -world->worldBounds.y + ent->bounds.y;
+	}
+	if (ent->position.y < world->worldBounds.y) {
+		ent->position.y = world->worldBounds.y - ent->bounds.y;
+	}
+	if (ent->position.z > -world->worldBounds.z) {
+		ent->position.y = -world->worldBounds.z + ent->bounds.z;
+	}
+	if (ent->position.z < world->worldBounds.z) {
+		ent->position.y = world->worldBounds.z - ent->bounds.z;
+	}
+	
 }
 
 void entity_think(Entity* ent) {
@@ -360,9 +393,12 @@ void entity_think(Entity* ent) {
 }
 
 void entity_system_think_all() {
+	
 	int i;
 	if (entity_system.entity_list) {
+		
 		for (i = 0; i < entity_system.entity_max; i++) {
+			
 			//Negate this so that we can exit out of the loop as fast as possible
 			if (!entity_system.entity_list[i]._inuse) continue; 
 
@@ -372,19 +408,26 @@ void entity_system_think_all() {
 	}
 }
 
+GFC_Vector3D entity_get_floor_position() {
+	World* world = get_world();
+	
+	return (gfc_vector3d(0,0,0.05));
+}
 
 //WORLD COLLLISION:
 	//which means entity now needs to know what World is.
-Uint8 entity_get_floor_position(Entity* ent, World* world, GFC_Vector3D* contactPoint)
+Uint8 entity_world_floor_collision(Entity* ent, World* world, GFC_Vector3D* contactPoint)
 {
 	GFC_Vector3D up, down;  //Yup, 
-	up = gfc_vector3d(ent->position.x, ent->position.y, ent->bounds.d);
+	up = gfc_vector3d(ent->position.x, ent->position.y, -ent->bounds.z);
 
 	//up = gfc_vector3d( ent->bounds.x );
 	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, -5));
 	//  :|  on my life this shit is NOT tracking the world .  it's bc it's using the BLENDER Model's translation:  @z = 0.05
 	if (world_edge_test(world, up, down, contactPoint)) {
 		//So, the world edge test always returns a z coordinate of 0.05  'cause that's just how my World was built.  Now I need to DO something with it :D
+
+		ent->position.z = contactPoint->z - ent->bounds.z; //I will just set the entity's position in this very function.
 		return 1;
 	}
 	return 0;
@@ -396,28 +439,35 @@ void entity_update(Entity* ent) {
 	if (!ent) return;
 	if (!ent->update) return;
 	GFC_Vector3D floorPos;
+	GFC_Vector3D normal = {0};
 	GFC_Vector3D negatedPos;
+
+	ent->update(ent); //CALL it's specific think function
 
 	//all the generic update
 	if (ent->doGenericUpdate) {
-		if (entity_basic_world_bounds_check(ent)) {
-			gfc_vector3d_negate(/*negatedPos*/ent->position, ent->position); //yeah this works well enough :D  Common Deliverable? achieved!!
-			gfc_vector3d_negate(ent->velocity, ent->velocity);
-		}
-
+		//if (entity_basic_world_bounds_check(ent)) {
+		//	gfc_vector3d_negate(/*negatedPos*/ent->position, ent->position); //yeah this works well enough :D  Common Deliverable? achieved!!
+		//	gfc_vector3d_negate(ent->velocity, ent->velocity);
+		//}
+		entity_stay_in_world_bounds(ent);
 		//Test to see if my next position would work
 		//gfc_vector3d_add(nextStep, ent->position, ent->velocity);
-		if (entity_get_floor_position(ent, get_world(), &floorPos)) {
+		if (entity_world_floor_collision(ent, get_world(), &floorPos)) {
 			slog("Colliding. Setting my z position");
-			ent->position.z = ent->position.z - floorPos.z + 2;
+			//gfc_vector3d_copy(normal, ent->position);
+			//gfc_vector3d_normalize(&normal);
+			//gfc_vector3d_get_directions(normal);
+			//now that I have the normal of the vector..  I have the x, y, and z components of the vector w/ magnitude 1 going in that same direction
+			//slog("The normal is:  x: %f, y: %f, z: %f", normal.x, normal.y, normal.z);
+
 			
+			//ent->position.z = floorPos.z - ent->bounds.z;
 			//HUZZAH !!!  I HAVE ACHIEVED FLOOR POSITION
 
 		}
 		//gfc_vector3d_add(ent->position, ent->position, ent->velocity);
 	}
-
-	ent->update(ent); //CALL it's specific think function
 }
 
 void entity_system_update_all() {

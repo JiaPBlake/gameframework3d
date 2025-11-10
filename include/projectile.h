@@ -19,5 +19,12 @@ Entity* projectile_new_entity(Entity* parent, const char* filename);
 */
 void set_projectile_destination(Entity* projectile, GFC_Vector3D destination);
 
+/**
+ * @brief: Set the a projectile to be active or not (So that it may Think() and Update()
+ * @param: projectile - pointer to the projectile
+ * @param: flagValue [boolean] - the value (1 OR 0) to set the flag to
+*/
+void set_projectile_active(Entity* projectile, Uint8 flagValue);
+
 
 #endif

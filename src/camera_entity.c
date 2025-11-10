@@ -249,7 +249,7 @@ Entity* camera_entity_spawn(Entity *target) {
 	self->data = data;
 	self->position.y = data->target->position.y + data->followDistance;
 	self->position.z = data->followHeight;
-	slog("My Camera Entity's Y position is: %f\nWhile my target, %s, Y position is: %f", self->position.y, target->name, data->target->position.y);
+	//slog("My Camera Entity's Y position is: %f\nWhile my target, %s, Y position is: %f", self->position.y, target->name, data->target->position.y);
 
 	//Look in that direction:
 	gf3d_camera_look_at(target->position, &self->position);

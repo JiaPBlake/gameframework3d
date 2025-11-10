@@ -5,6 +5,12 @@
 
 Entity* monster_spawn_test(GFC_Vector3D position, GFC_Color color);
 
-void monster_spawn(Entity* self, const char* filename);
+/**
+ * @brief: Returns an entity because when I call the spawn function in World,  I need to append a reference to the entity I just spawned TO my World's ent_list
+ * @param: position - Position as determined by the World's coordinates - will override the position listed in the individual entity's definiton file
+ * @filename - the def file to use to spawn it
+ * @return: Pointer to an entity that was spawned.
+*/
+Entity* monster_spawn(GFC_Vector4D position, const char* filename);
 
 #endif

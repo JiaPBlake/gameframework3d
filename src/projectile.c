@@ -17,10 +17,18 @@ typedef struct {
 	Entity				*parent;  //Camera entity that will follow us around. In case I need to access it
 	Entity				*playerRef;
 	ProjectileType		projType;
+
+	Uint8				_fired;  // Basically. _inUse  but not for the purposes of Memory organization... instead, for the purposes of Thinking or Updating
+	GFC_Vector3D		originalScale;
+	GFC_Vector3D		originalVelocity;
+	float				accel_seconds; // acceleartion is so weird..
+
+
 	Uint8				_targetLocked; /**< Flag to determine whether my straight-flying projectile has determined its direction. Because once it has, I need not change my direction at all*/
 	Uint8				_targetPassed; /**< Flag to determine whether I got close to the target entity (so that if I miss, I can blow up earlier than my TTL)*/
 	int					ttl; /**< The Time To Live of my projectile. Will be ent_free'd when this value is 0 or less*/
-	
+	int					time; //to store the tll cap for when I reset it lol
+
 	GFC_Vector3D		destination;
 
 }ProjectileData;
@@ -90,15 +98,20 @@ void projectile_configure(Entity* self, SJson* json) {
 	ProjectileData* data;
 	const char* proj_type = { 0 };
 	Uint16 ttl = 0;
-
+	//slog("In projectile configure"); //JLog
 	entity_configure(self, json);
 	//slog("Entity configured. Back in projectile");
 
 	data = self->data;
 	if (!data) return;
+	gfc_vector3d_copy(data->originalScale, self->scale);
+	gfc_vector3d_copy(data->originalVelocity, self->velocity);
 
+	slog("Configuring Projectile's data");
 	sj_object_get_int(json, "TTL", &ttl);
 	data->ttl = ttl;
+	data->time = data->ttl;
+	data->accel_seconds = self->accelerationFactor;
 	if (data->ttl) slog("The projectile's TTL is: %i",data->ttl);
 
 	//Determine entity's type
@@ -123,6 +136,7 @@ void projectile_configure(Entity* self, SJson* json) {
 			//slog("Projectile monster found: %s", self->name);
 			data->projType = PT_Monster_Tracking;
 		}
+		else { slog("DID NOT MATCH THE 'TYPE' KEY FOR THE PROJECTILE"); }
 
 		projectile_configure_behavior_functions(self);
 
@@ -145,10 +159,10 @@ Entity* projectile_new_entity(Entity *parent, const char* filename) // Yeah I'll
 		slog("Failed to spawn a new projectile entity for parent entity '%s'",parent->name);
 		return NULL;
 	}
-
+	//slog("Made it into Projectile_new_entity().  Entity_new() has been called"); //JLog
 	json = sj_load(filename);
 	if (!json) return;
-
+	//slog("Json has been loaded from the provided filename"); //JLog
 	self->data_free = projectile_data_free;
 
 	data = gfc_allocate_array(sizeof(ProjectileData), 1);
@@ -158,11 +172,13 @@ Entity* projectile_new_entity(Entity *parent, const char* filename) // Yeah I'll
 	//now initialize all the data I need to.
 	data->playerRef = player_get_the();
 	data->parent = parent;
-	data->_targetPassed = 0; //
+	data->_targetPassed = 0; //Instead of risking things breaking by turning _inuse on and off,  I'm just gonna use this flag to enable or disable the think functions
+	data->_fired = 0;
 
 	self->data = data;   //"data" is the type-associated version.
 
 	projectile_configure(self, json);
+	slog("The configured projectile has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
 	return self;
 }
 
@@ -176,20 +192,56 @@ void set_projectile_destination(Entity* projectile, GFC_Vector3D destination) {
 
 }
 
+
+void set_projectile_active(Entity* projectile, Uint8 flagValue) {
+	ProjectileData* data;
+	if (!projectile) return;
+	data = projectile->data;
+	if (!data) return;
+
+	data->ttl = data->time;
+	data->_targetLocked = 0;
+	data->_fired = flagValue;
+	projectile->position = data->parent->position;
+
+	if (flagValue == 0) {
+		projectile->scale = gfc_vector3d(0,0,0);
+		projectile->velocity = gfc_vector3d(0, 0, 0);
+		//projectile->position = data->parent->position;
+		//slog("Projectile's postion is: x:%f, y:%f, z:%f", projectile->position.x, projectile->position.y, projectile->position.z);
+		data->_targetPassed = 0;
+	}
+	else {
+		gfc_vector3d_copy(projectile->scale, data->originalScale);
+		gfc_vector3d_copy(projectile->velocity, data->originalVelocity);
+		//slog("Projectile refreshed. Set active");
+	}
+
+}
+
 // IF the projectile already exists,  then the player is close enough (determined at the Monster level).  Which means, JUST go ahead and get the direction I gotta fly. Don't worry about distance
 void projectile_straight_think(Entity* self) {
 	ProjectileData* data;
 	data = self->data;
+	if (!data->_fired) return;
+	//This works.  Fantastic
+	
+	//slog("PROJECTILE THINKING");
 
 	if(!data->_targetLocked){
 		data->playerRef = player_get_the();
 		data->destination = data->playerRef->position;
+		//gfc_vector3d_normalize(&data->destination);
+		gfc_vector3d_sub(data->destination, data->destination, self->position);
+		gfc_vector3d_scale(data->destination, data->destination, 100); //For straight-moving projectiles.  I want them to launch off into the distance as far as they can go.
+		//Since  destination  serves as the direction I want to move..!  I'm just gonna scale it to stretch really far out right here.
+
 		data->_targetLocked = 1;
 	}
 
 	if (data->ttl > 0) {
 		data->ttl--;
-		slog("TTL decreased");
+		//slog("TTL decreased");
 	}
 }
 
@@ -203,41 +255,71 @@ void projectile_homing_think(Entity* self) {
 
 	if (data->ttl > 0) {
 		data->ttl--;
-		slog("TTL decreased");
+		//slog("TTL decreased");
 	}
 
 }
 
-
 void projectile_straight_update(Entity* self) {
 	ProjectileData* data;
 	GFC_Vector3D destinationVector = { 0 };
-	GFC_Vector3D direction = {0};
+	float accel;
+	//GFC_Vector3D displacement = {0};
 	float speed = 0;
-
 	data = self->data;
+
+	if (!data->_fired) return;
+
+	//slog("PROJECTILE UPDATING");
+
 	if (data->ttl <= 0) {
 		//Remember, entity_free calls the ent's data free function for us.
-		entity_free(self);
-		slog("Projectile (straight) TTL exceeded. Projectile freed");
+		//entity_free(self);
+		
+		//LIED !!   I LIED.    Don't FREE the projectile.  Because then I have to go through the trouble of CONFIGURING ONE AGAIN when I create it... I'm just gonna keep the same dang one and reposition it
+		set_projectile_active(self, 0);
+
+		slog("Projectile (straight) TTL exceeded. Projectile reset");
 		return;
 	}
 
 	//Because my destination is set in stone, this direction should never change
-	if(data->_targetLocked){
+	/*
+	//whoopsiees.  I do still need to do that subtraction between  destination & MY position :P.   The fix for "infinite" (untill TTL < 0) movement was just scalling destination to be much bigger
+	if (data->_targetLocked) {
+		gfc_vector3d_copy(displacement, data->destination); //For straight-moving projectiles,  data->destination  serves as the direction I wanna move. and I want to move there  ALLLL THE TIME
+		//gfc_vector3d_normalize(&displacement);
+
+		accel = self->acceleration*(1/self->accelerationFactor);
+		gfc_vector3d_scale(self->velocity, self->velocity, accel);
+		speed = gfc_vector3d_magnitude_squared(self->velocity);
+		if (speed > (self->maxSpeed*self->maxSpeed)) speed = self->maxSpeed;
+
+		//My speed (distance over time) will determine my displacement.  direction is my displacement from here on out
+		gfc_vector3d_scale(displacement, displacement, speed);
+		gfc_vector3d_add(self->position, self->position, displacement);
+	
+	
+	}*/
+
+	//Because my destination is set in stone, this direction should never change
+	if (data->_targetLocked) {
 		gfc_vector3d_sub(destinationVector, data->destination, self->position);
 		gfc_vector3d_normalize(&destinationVector);
-		gfc_vector3d_copy(direction, destinationVector); //copy it here so that I preserve a unit direction vector
-		
+		//gfc_vector3d_copy(displacement, destinationVector); //copy it here so that I preserve a unit direction vector
+
 		gfc_vector3d_scale(self->velocity, self->velocity, self->accelerationFactor);
 		speed = gfc_vector3d_magnitude(self->velocity);
-		if (speed > self->maxSpeed) speed = self->maxSpeed;
+		if (speed > self->maxSpeed) {
+			speed = self->maxSpeed;
+			//slog("Max speed hit");
+		}
 
 		//My speed (distance over time) will determine my displacement.  destinationVector is my displacement from here on out
 		gfc_vector3d_scale(destinationVector, destinationVector, speed);
 		gfc_vector3d_add(self->position, self->position, destinationVector);
-	
-	
+
+
 	}
 	// Otherwise, dont' move anywhere
 
@@ -245,26 +327,47 @@ void projectile_straight_update(Entity* self) {
 
 void projectile_homing_update(Entity* self) {
 	ProjectileData* data;
-	GFC_Vector3D destinationVector = { 0 };
-
+	GFC_Vector3D displacementVector = { 0 };
+	float angel;
+	float accel;
+	float speed;
 	data = self->data;
 
 	if (data->ttl <= 0) {
 		//Remember, entity_free calls the ent's data free function for us.
-		entity_free(self);
-		slog("Projectile (Homing) TTL exceeded. Projectile freed");
+		//entity_free(self);
+
+		set_projectile_active(self, 0);
+		slog("Projectile (Homing) TTL exceeded. Projectile reset");
 		return;
 	}
-	gfc_vector3d_sub(destinationVector, data->destination, self->position);
-	//If the player is in range
-	if (gfc_vector3d_magnitude_squared(destinationVector) > 70) {
-		gfc_vector3d_normalize(&destinationVector);
 
-		// ooo  .  here's where things get physicsy  :/   I want the projectile to move FAST ! so the velocity can be rather high, but I 
-		gfc_vector3d_scale(destinationVector, destinationVector, self->maxSpeed);
-		gfc_vector3d_add(self->position, self->position, destinationVector);
+	//My  data->destination updates to be the player's location in real time. EVERY tick.
+	gfc_vector3d_sub(displacementVector, data->destination, self->position);
+	//gfc_vector3d_angles();
+	//So when I take this displacementVector -- both the DIRECTION I want to move.  AND the stepsize
+	if (data->_targetLocked) {
+		gfc_vector3d_sub(displacementVector, data->destination, self->position);
+		gfc_vector3d_normalize(&displacementVector);
+
+		gfc_vector3d_scale(self->velocity, self->velocity, self->accelerationFactor);
+		speed = gfc_vector3d_magnitude(self->velocity);
+		if (speed > self->maxSpeed) {
+			speed = self->maxSpeed;
+			//slog("Max speed hit");
+		}
+
+		//My speed (distance over time) will determine my displacement.  displacementVector is my displacement from here on out
+		gfc_vector3d_scale(displacementVector, displacementVector, speed);
+		gfc_vector3d_add(self->position, self->position, displacementVector);
+
+
 	}
 	// Otherwise, dont' move anywhere
+
+
+
+
 }
 
 //And then, ofc when a projectile collides,  it should destroy itself - ent-Free-ing it

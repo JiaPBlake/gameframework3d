@@ -8,6 +8,7 @@
 
 #include "gf3d_mesh.h"
 #include "entity.h" //for entitiy draw
+#include "spawn.h" //Also includes entity
 #include "world.h"
 #include "space.h"
 
@@ -21,9 +22,28 @@ void world_free(World* world) {
 
 	if (world->texture)	gf3d_texture_free(world->texture);
 
-	if (world->entity_list) gfc_list_delete(world->entity_list);
+	//Hm  come to think of it, I probably don't neeeed to clean the World's list entity by entity, because I only have 1 world, and no level transitions :0
+	/*//clean up the entity list.  But if we remove the Player from the World's list,  then we don't have to worry about them being cleaned up
+	if (world->entity_list) {
 
+		c = gfc_list_count(world->entity_list);
+		//slog("The number of entities in the World about to be freed is: %i",c);	//Jlog
+		for (i = 0; i < c; i++) {
+			ent = gfc_list_nth(world->entity_list, i);
+			//if(ent->name) slog("ent grabbed: %s",ent->name); //Jlog
+			if (!ent) continue;
+
+			entity_free(ent);
+		}
+		gfc_list_delete(world->entity_list); //delete the GFC_List itself
+	}*/
+
+	if (world->entity_list) {
+		slog("Freeing the world's entity list");
+		gfc_list_delete(world->entity_list);
+	}
 	free(world);
+	world = NULL;
 }
 
 World* world_new() {
@@ -105,7 +125,7 @@ World* world_load(const char* filename) {
 	Space* space;
 	MeshPrimitive* prim;
 	GFC_Vector3D vec = { 0 };
-	SJson* json, *config;
+	SJson* json, *config, *box;
 	//For config:
 	const char* str;
 
@@ -115,8 +135,8 @@ World* world_load(const char* filename) {
 	const char* ent_name = NULL;
 	Entity* ent = NULL;
 	Entity* player = NULL;
-	GFC_Vector2D temp;
-	GFC_Vector3D default_pos = { 0 };
+	GFC_Vector4D temp;
+	GFC_Vector4D default_pos = { 0 };
 
 	slog_sync();
 	json = sj_load(filename); //name of the def file :) ofc
@@ -133,6 +153,12 @@ World* world_load(const char* filename) {
 		return NULL;
 	}
 	
+	const char* world_name = sj_object_get_string(json, "name");
+	if (world_name) {
+		gfc_line_cpy(world->name, world_name);  //Copy A into B  and make sure it's not longer than the length of a Line.
+		slog("Name copied:World '%s'",world_name);
+	}
+
 	config = sj_object_get_value(json, "world");  //to ensure that the Json file I'm parsing IS the world object,, as I titled it in the terrain.def file
 	if (!config) {
 		slog("Failed to find 'world' object in the given def file. Not parsing");
@@ -156,10 +182,15 @@ World* world_load(const char* filename) {
 
 	sj_object_get_vector3d(config, "worldPosition", &vec);
 	world->position = vec;
-	/*if (__DEBUG) */slog("World position:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
+	if (__DEBUG) slog("World position:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
 
 
-
+	box = sj_object_get_value(config, "boundingBox");  //to ensure that the Json file I'm parsing IS the world object,, as I titled it in the terrain.def file
+	if (!box) {
+		slog("Failed to find the World's 'box' object in the given def file. World %s will have no bounds", world->name);
+	}
+	world->worldBounds = gfc_box_from_config(box);
+	if (__DEBUG) slog("The world `%s` has bounds x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", world->name, world->worldBounds.x, world->worldBounds.y, world->worldBounds.z, world->worldBounds.w, world->worldBounds.h, world->worldBounds.d);
 
 
 	world->lightColor = GFC_COLOR_WHITE;
@@ -167,52 +198,51 @@ World* world_load(const char* filename) {
 	sj_object_get_color_value( config, "lightColor", &world->lightColor);
 	//if(__DEBUG) slog("The alpha of my lightColor should be: %f", world->lightColor.a);
 
+	sj_object_get_vector3d(config, "lightPos", &vec);
+	world->lightPos = vec;
+
 	if (__DEBUG) slog("World with obj file name: %s should have been loaded", str);
-	sj_free(json);  //Free the json once everything's loaded
-
-
-	// Copied from 2D:   make sure it's good
-
+	
 	// ==================   ENTITY LIST
 	world->entity_list = gfc_list_new();
-	entList = sj_object_get_value(json, "entity_List"); //This is now a list/array of N objects
-	entCount = sj_array_get_count(entList);
-	//slog("The number of entities that belong to this World's list is: %i",entCount);	//Jlog
+	if (!world->entity_list) {
+		slog("Entity List could not be allocated for the World");
+	}
+	else{
+		entList = sj_object_get_value(config, "entity_List"); //This is now a list/array of N objects
+		entCount = sj_array_get_count(entList);
+		slog("The number of entities that belong to this World's list is: %i",entCount);	//Jlog
 
-	/*for (i = 0; i < entCount; i++) {	//! Also what I want to do is I want to be able to use this list of entities to spawn them in.  So call spawn as well
-		enty = sj_array_get_nth(entList, i); //enty is now the JSon object that contains all the info about the ent.   That being said !!  The only info my WORLD needs to know about it   is it's name
-		//SO THAT:  I can call  spawn_entity("player", default_pos); :   meaning I want a name and its position OVERRIDE  if there is one..
+		for (i = 0; i < entCount; i++) {	//Use this list to Spawn the entities as they are read.
+			enty = sj_array_get_nth(entList, i); //enty is now the JSon object that contains all the info about the ent.
+											//	That being said !!  The only info my WORLD needs to know about it   is it's name
+			//SO THAT:  I can call  spawn_entity("player", default_pos); :   meaning I want a name and its position OVERRIDE  if there is one..
+			if (enty) {
+				ent_name = sj_object_get_string(enty, "name");    //Get the name of the entity/JSon object
+				sj_object_get_vector4d(enty, "position", &temp); //if the position argument does not exist, it doesn't change the values of default_pos at all
+				default_pos.x = temp.x;
+				default_pos.y = temp.y;
+				default_pos.z = temp.z;
+				default_pos.w = temp.w;
+				//Spawn the entity using its name in the Spawn list & its position in the World def file
 
-		if (enty) {
-			ent_name = sj_object_get_string(enty, "name");    //Get the name of the entity/JSon object
-			sj_object_get_vector2d(enty, "position", &temp); //if the position argument does not exist, it doesn't change the values of default_pos at all
-			default_pos.x = temp.x;
-			default_pos.y = temp.y;
-			default_pos.z = 0;
-			//Spawn the entity using its name in the Spawn list & its position in the World def file
 
-			//hmmmm  maybe I SHOULD make a list.  bit a List of 3D vectors.  so that I can also save the value AT that tile.  So I can make
-				//5 = Dragon spawn points.   6  = item spawn points.    7 =  Cave spawn points.  8 = NPCs. Saving those values as the 3d vector's .z value
+				//hmmmm  maybe I SHOULD make a list.  bit a List of 3D vectors.  so that I can also save the value AT that tile.  So I can make
+					//5 = Dragon spawn points.   6  = item spawn points.    7 =  Cave spawn points.  8 = NPCs. Saving those values as the 3d vector's .z value
 
-			//if (spawnTilePosition && spawnTilePosition->x > 0 && spawnTilePosition->z != 5) {
-			//	default_pos.x = spawnTilePosition->x;
-			//	default_pos.y = spawnTilePosition->y;
-			//	default_pos.z = 1;
-				//Jlog   is default_pos is being overriden by any spawn tile Value
-				//slog("Spawning entity at the position indicated BY the Map def file's tileSet, x position: %f",spawnTilePosition->x);
-			//}
-			//Spawn in the entity.  THIS adds them into the Entity Manager
-			//ent = spawn_entity(ent_name, default_pos, spawn_coords);
-			if (ent) {
-				//slog("Spawning and appending entity %s to the list. With position x at: %f", ent->name,default_pos.x); //Jlog
-				gfc_list_append(world->entity_list, ent); //yeah,  I nearly appended just the names, but I suppose it's easier to appent the Entity object itself
+				//Spawn in the entity.  THIS adds them into the Entity Manager
+				ent = spawn_entity(ent_name, default_pos);
+				if (ent) {
+					//slog("Spawning and appending entity %s to the list. With position x at: %f", ent->name,default_pos.x); //Jlog
+					gfc_list_append(world->entity_list, ent); //yeah,  I nearly appended just the names, but I suppose it's easier to appent the Entity object itself
+				}
+				else { slog("ohhhh we didn't spawn the entity... Name retrieved by the SJon object is: %s", ent_name); } 
 			}
-			/*lse { slog("ohhhh we didn't spawn the entity... Name retrieved by the SJon object is: %s", ent_name); }/
+
+			//else { slog("Enty index #%i not found. Not spawning", i); }
 		}
-
-		//else { slog("Enty index #%i not found. Not spawning", i); }
-	}*/
-
+	}
+	
 	// =============
 	// Configuring Objects and whatnot
 	/*
@@ -233,7 +263,7 @@ World* world_load(const char* filename) {
 
 
 	theWorld = world;
-
+	sj_free(json);  //Free the json once everything's loaded
 	return world;
 }
 

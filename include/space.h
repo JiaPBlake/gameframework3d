@@ -10,7 +10,7 @@
 typedef struct {
 	GFC_List		*StaticMeshes;		//terrain(s)
 	GFC_List		*bodies;			//for entities and the like
-	GFC_List		*staticBodies;		//for non-moving platforms
+	//GFC_List		*staticBodies;		//for non-moving platforms
 	Uint32			iterations;		//how many movement subdivisions to use
 	float			steps;		//should be 1 per iteration
 
@@ -23,8 +23,8 @@ typedef struct {
 void space_free(Space* space);
 
 /*
- * @brief increment the points of the type provided that the player currently has
- * @param type - the ETT type of points to increment
+ * @brief create a new space with default steps/iterations set to 1
+ * @returns a pointer to the space created; otherwise NULL on error.
 */
 Space* space_new();
 

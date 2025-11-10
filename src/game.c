@@ -29,7 +29,6 @@
 //J add: Week 7 - Oct 16
 #include "world.h"
 #include "camera_entity.h"
-//Testing player:
 #include "player.h"
 
 extern int __DEBUG;
@@ -46,7 +45,8 @@ void exitGame()
     _done = 1;
 }
 
-// Positive Axis are  Left, OUT of the screen, Up
+// Positive Axis are  x: Left, y: OUT of the screen,  z: Up
+//   and angles are:  x: Yaw,    y: Roll,     z: Pitch   (about each letter) respectively
 int main(int argc,char *argv[])
 {
     //local variables
@@ -63,14 +63,15 @@ int main(int argc,char *argv[])
     //Monster Spawn:
     int i;
     Entity* testMonster;
-    Entity* testMonster2 = {0};
+    //no longer need testMonster2
+    GFC_Vector4D testMonster2SpawnLoc = gfc_vector4d(10, 10, 10, 0);
 
     //World:
     World* world;
     GFC_Vector3D contact;
 
     //Player:   I wanna test player
-    Entity *player;
+    //Entity *player;
 
     //initializtion    
     parse_arguments(argc,argv);
@@ -87,7 +88,14 @@ int main(int argc,char *argv[])
     gf2d_actor_init(1000);
 
     //J add init:
-    entity_system_init(8);
+    
+    // **  When I start to work with Body's,  add body init BEFORE entity methinks..?  or-  hm. wait. YEAH! no, yes this is correct. Add Body before Ents
+            // I mean--  really this depends on which structure tries to be configured first,, Ent's will be configured,  and in ent_configure, the pre-xistinbody will be set up with
+        //yeahh and then when I clean it up too,  Ent's will go first, which will Free the ent's Body.  So if body_system_close() was incorrectly called BEFORE ent tries to do that, things will go wrong
+
+    //body_system_init(200);   oh shit.  I mean Space. lol same difference
+
+    entity_system_init(200);
     
     //game init
     srand(SDL_GetTicks());
@@ -112,17 +120,17 @@ int main(int argc,char *argv[])
     }*/
 
     //Testing my player. Spawn it first (add it to the massive list of entities so that I can draw it)
-    player = player_new_entity_test();
-    slog("Game loaded player. With name %s",player->name);
+    //player = player_new_entity_test();
+    //slog("Game loaded player. With name %s",player->name);
     //camera_entity_spawn(player);      //I am instead going to call this IN the player new function
     // More Skybox variable initialization:
     mesh = gf3d_mesh_load_obj("models/sky/sky.obj");
     texture = gf3d_texture_load("models/sky/sky.png");
     slog("Skybox Mesh & Texture loaded");
 
-    world = world_load("defs/terrain.def");
+    world = world_load("defs/testLevel.def");
 
-    monster_spawn(testMonster2, "defs/enemy_mover.def");
+    //monster_spawn(testMonster2SpawnLoc, "defs/enemy_mover.def");
 
     slog("Beginning game loop");
     // main game loop    
@@ -145,7 +153,6 @@ int main(int argc,char *argv[])
         //slog("Contact at a y value of: %f",contact.y);
         //camera updaes
         gf3d_camera_update_view();
-
 
         // do NOT do ANYYY updates between render_start()  and render_end().
         gf3d_vgraphics_render_start();
@@ -178,8 +185,7 @@ int main(int argc,char *argv[])
     entity_free(testMonster);
 
     world_free(world);
-    entity_free(player);
-    entity_free(testMonster2);
+    //entity_free(player);  //commenting this out while I test spawn function
 
     exit(0);
     slog_sync();

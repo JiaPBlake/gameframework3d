@@ -4,10 +4,10 @@
 	"texture": "models/dino/dino.png",
 	"origin": [ 0, 0, -5 ],
 	"boundingBox": {
-		"m": [ -7, -7, -2 ],
-		"s": [ 7, 7, 5 ]
+		"m": [ -7, -7, -4 ],
+		"s": [ 7, 7, 1 ]
 	},
-	"color": [ 255, 10, 10, 255 ],
+	"color": [ 255, 5, 10, 255 ],
 	"type": "mover",
 	"mask": "Monster",
 
@@ -16,7 +16,9 @@
 	"spawn_scale": [ 0.5, 0.5, 0.5 ],
 
 	"health": 100,
+	"range": 100,
 	"max_speed": 1,
+	"min_speed": 0.5,
 	"velocity": [ 3, 3, 0 ],
 	"max_downward_acceleration": 2,
 	"acceleration factor": 10,

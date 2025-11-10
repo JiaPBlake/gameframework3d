@@ -12,7 +12,7 @@ typedef struct {
 	const char		*name;
 	const char		*defFile;
 
-	Entity*			(*spawn)(GFC_Vector3D position, const char* defFile);
+	Entity*			(*spawn)(GFC_Vector4D position, const char* defFile);
 }SpawnPair;
 
 
@@ -20,47 +20,48 @@ typedef struct {
 
 
 //Every 'name' provided to the spawn function should match the 'name' in this list, WHICH SHOULD ALSO match the name (of the entity) in each's deffile
-/*static SpawnPair spawn_list[] =
+static SpawnPair spawn_list[] =
 {
 
 	{
 		"player", //name
-		"def/player.def", //name of the def file
+		"defs/player.def", //name of the def file
 		player_new_entity //assign the spawn function
 	},
 	{
-		"fierce_wyvern", //name
-		"def/fierce1.def", //name of the def file
-		monster_new_entity //assign the spawn function
-	},
-	{
-		"fierce_wyvern2", //name
-		"def/fierce2.def", //name of the def file
+		"enemy_mover", //name
+		"defs/enemy_mover.def", //name of the def file
 		monster_spawn //assign the spawn function
 	},
 	{
-		"alpha_dragon", //name
-		"def/alpha.def", //name of the def file
+		"enemy_floor_bound", //name
+		"defs/enemy_floor_bound.def", //name of the def file
 		monster_spawn //assign the spawn function
 	},
+	{
+		"enemy_projectile", //name
+		"defs/enemy_projectile.def", //name of the def file
+		monster_spawn //assign the spawn function
+	},
+	{
+		"enemy_tracker", //name
+		"defs/enemy_tracker.def", //name of the def file
+		monster_spawn //assign the spawn function
+	},
+	{
+		"enemy_tower", //name
+		"defs/enemy_tower.def", //name of the def file
+		monster_spawn //assign the spawn function
+	},
+	/*
 	{
 		"cave_f", //name
-		"def/cave_f.def", //name of the def file
+		"defs/cave_f.def", //name of the def file
 		object_new_entity //assign the spawn function
 	},
 	{
 		"cave_d", //name
-		"def/cave_d.def", //name of the def file
-		object_new_entity //assign the spawn function
-	},
-	{
-		"cave_c", //name
-		"def/cave_c.def", //name of the def file
-		object_new_entity //assign the spawn function
-	},
-	{
-		"cave_t", //name
-		"def/cave_t.def", //name of the def file
+		"defs/cave_d.def", //name of the def file
 		object_new_entity //assign the spawn function
 	},
 	{
@@ -75,22 +76,22 @@ typedef struct {
 	},
 	{
 		"cave_test", //name
-		"def/cave_test.def", //name of the def file
+		"defs/cave_test.def", //name of the def file
 		object_new_entity //assign the spawn function
 	},
 	{
 		"npc_skeleton_1", //name
-		"def/npc_skeleton1.def", //name of the def file
+		"defs/npc_skeleton1.def", //name of the def file
 		npc_new_entity //assign the spawn function
 	},
 	{
 		"npc_wall_2", //name
-		"def/npc_wall2.def", //name of the def file
+		"defs/npc_wall2.def", //name of the def file
 		npc_new_entity //assign the spawn function
-	},
+	},*/
 	{0}
 };
-//WAIT WAIT OHH NO  hold on.  THIS JSon file is NOT my def file.  It's ANOTHER JSON file that's essentially a LIST of things to spawn!!!!!! ohhh
+
 /*Entity* spawn_entity_from_json(SJson* item) {
 	const char* name;
 	GFC_Vector2D position = { 0 };
@@ -103,8 +104,8 @@ typedef struct {
 	//SOMEONE ELSE IT GOING TO HAVE TO FREE  !!! ?
 }*/
 
-/*idr what we used this for in class;   but like I'M going to use it to spawn all
-GFC_List* spawn_entity_list(SJson* entityList) {
+//WAIT WAIT OHH NO  hold on.  THIS JSon file is NOT my def file.  It's ANOTHER JSON file that's essentially a LIST of things to spawn!!!!!! ohhh
+/*GFC_List* spawn_entity_list(SJson* entityList) {
 	int i, c;
 	SJson* item;
 	GFC_List* list;
@@ -123,7 +124,7 @@ GFC_List* spawn_entity_list(SJson* entityList) {
 
 }*/
 
-//I believe ! This is finally done.  Now I just gotta make all the maps,, and place said coordinates..
+//This function is an artifact from my 2D game.  Since it used a tile system, I made specific tiles dedicated to spawning specific types of entities. This function matches the ENT_Type to the tile's number
 /*GFC_Vector2D find_entity_spawn_location(const char* name, GFC_List* spawn_coords) {
 	//raaaghhghg  how do I do this
 	int i, c;
@@ -233,32 +234,26 @@ GFC_List* spawn_entity_list(SJson* entityList) {
 
 	//else
 	return gfc_vector2d(-1, -1);   //maintain the way defualt_position  is (-1, -1)
-}
+}*/
 
 //iterate through the bigass list up ^ there
-Entity* spawn_entity(const char* name, GFC_Vector3D position, GFC_List* spawn_coords) {  //what the..  I mean it works now but I genuinely couldn't tell you what problem it had before when th
-	//string compar functions don't check for NULL
+Entity* spawn_entity(const char* name, GFC_Vector4D position) {
+	//string compare functions don't check for NULL
 	if (!name) { slog("Spawn failed. No name provided"); return NULL; }
-	
-	GFC_Vector2D pos = gfc_vector3dxy(position);
 	int i;
+	// For every entry in our spawn list up^^ there:
 	for (i = 0; spawn_list[i].name != NULL; i++) { //the 0 @ the end of our list kinda stands for the name.  that name == NULL
-		if (gfc_strlcmp(spawn_list[i].name, name) == 0) {   //his string compare funciton comes with a little side effect.  Will match the first Substring. But also matches the length, if the length of the strings are not the same, it will not return as matching
-			if (spawn_list[i].spawn) {
-				//slog("Spawning entity %s", name);   //Jlog
-
-				if ( spawn_coords && spawn_coords->count > 0 && position.z == 1) {
-					pos = find_entity_spawn_location(name, spawn_coords);
-					slog("Should not be here for entity %s", name);
-				}
-
-				return spawn_list[i].spawn(pos, spawn_list[i].defFile);  //calling the function AT the memory address of our (function) pointer :D
+		// Note: Using Length compare instead of normal strcmp bc:
+		if (gfc_strlcmp(spawn_list[i].name, name) == 0) { //his stcmp funciton comes with a little side effect.  Will match the first Substring. But also matches the length, if the length of the strings are not the same, it will not return as matching
+			if (spawn_list[i].spawn) { //If the entry in the list has a spawn function:
+				slog("Spawning entity %s", name);   //Jlog
+				return spawn_list[i].spawn(position, spawn_list[i].defFile);  //calling the function AT the memory address of our (function) pointer :D
 			}
 		}
 		
 	}
 	slog("Entity '%s' not found in entity list", name);
 	return NULL;  //default case.
-}*/
+}
 
-//end offile
+//end of file

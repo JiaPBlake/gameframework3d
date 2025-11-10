@@ -1,14 +1,18 @@
 {
-	"world":
-	{
-		"terrainMesh":"models/terrain/testTerr.obj",
+	"name": "Terrain",
+	"world": {
+		"terrainMesh": "models/terrain/testTerr.obj",
 		"#terrainTexture": "my terrain mesh file here:  models/terrain_skin.png",
 		"worldPosition": [ 0, 0, 0 ],
-		
-		"#COMMENT":"Imagine you have a light that's part of the world! :D",
-		"lightColor": [0, 200, 10, 200],
-		"lightPos": [4, 1, -6]
-	
+		"boundingBox": {
+			"m": [ -300, -300, -150 ],
+			"s": [ 600, 600, 600 ]
+		},
+
+		"#COMMENT": "Imagine you have a light that's part of the world! :D",
+		"lightColor": [ 0, 200, 10, 200 ],
+		"lightPos": [ 4, 1, -6 ]
+
 	}
 
 }

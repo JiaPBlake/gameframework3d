@@ -7,9 +7,11 @@
 #include "gf3d_mesh.h"
 
 typedef struct {
+	GFC_TextLine		name;
 	Mesh				*terrain;
 	Texture				*texture;
 	GFC_Vector3D		position;
+	GFC_Box				worldBounds; /**< Bounds of the world. */
 
 	GFC_Color			lightColor;
 	GFC_Vector3D		lightPos;
@@ -19,13 +21,26 @@ typedef struct {
 }World;
 
 
+/**
+ * @brief Create new world object
+ * @return NULL if unable to allocate, returns a pointer to the World otherwise
+ *For testing purposes,  namely while using the world_test_new() funciton, this function took Uint32 width, Uint32 height  as parameters
+*/
 World* world_new();
 
-
+/**
+ * @brief Load/Configure a World
+ * @param filename - name of the world to load
+ * @return NULL on error, or a pointer to the world that was loaded
+*/
 World* world_load(const char* filename);
 
 void world_free(World* world);
 
+/**
+ * @brief Get the active world (bc activeWorld is static)
+ * @return NULL if it failed, else a pointer to the active world,
+*/
 World* get_world();
 
 void set_world(World* worldToSet);

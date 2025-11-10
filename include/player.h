@@ -13,7 +13,7 @@
  * @param position where to spawn the player, defFile - definition file that defines all of the player entity attributes
  * @return NULL on error,  or a pointer to the spawned player entity
 */
-Entity* player_new_entity(GFC_Vector2D position, const char* defFile);
+Entity* player_new_entity(GFC_Vector4D position, const char* defFile);
 
 Entity* player_new_entity_test();
 

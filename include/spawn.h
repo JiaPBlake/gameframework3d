@@ -7,10 +7,11 @@
 /**
  * @brief spawn an entity by its name
  * @param name the name of the entity
- * @param position - the position provided through the map def file.   If no position is specified in the LEVEL, then the default position specified by the ENTITY's def file will be used
- * @param spawn_coords -- the list of Spawn Coordinates (which is a 3D vector.  The z value representing the value of the tile)
+ * @param position - the position provided through the map def file. It is a 4D vector because the w value will serve as a flag to use the World's 
+	@NOTE: If no position is specified in the LEVEL, then the default position specified by the ENTITY's def file will be used
+ *
 */
-Entity* spawn_entity(const char* name, GFC_Vector3D position, GFC_List* spawn_coords);
+Entity* spawn_entity(const char* name, GFC_Vector4D position);
 
 /**
  * @brief Parse through the list of spawn coordinates (given to us by the world/map)

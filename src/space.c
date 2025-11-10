@@ -10,9 +10,18 @@ void space_free(Space* space) {
 		slog("No space to free");
 		return;
 	}
+
+	//RIGHT!  ok.   GFC Lists do not OWN any of the data in them.
+	//  And in both of these cases, I should not be responsible for trying to free any individual things in these lists.  Because Meshses are owned by mesh.c, and Bodies are owned by body.c--
+				//wait.  I take that back for Bodies.
+
 	if (space->StaticMeshes) gfc_list_delete(space->StaticMeshes);
+
+
+	// ...  hmm. no. Because if Bodies are bound to a Space, then I want them to be cleaned up when the space is.  And I know I said I wasn't doing multiple worlds/levels but.. just in case
+	// so I'm going to make a Manager for Bodies.  Such that I can clean up my whole list of them when needed.
 	if (space->bodies) gfc_list_delete(space->bodies);
-	if (space->staticBodies) gfc_list_delete(space->staticBodies);
+	//if (space->staticBodies) gfc_list_delete(space->staticBodies);
 
 	
 	free(space);
@@ -26,7 +35,7 @@ Space* space_new(){
 
 	space->StaticMeshes = gfc_list_new();
 	space->bodies = gfc_list_new();
-	space->staticBodies = gfc_list_new();
+	//space->staticBodies = gfc_list_new();  //I'm not using static bodies
 
 	space->iterations = 1; //Just set default values.  Upon getting the returned 'space',  you can then set_iterations() later
 	space->steps = 1;
@@ -100,7 +109,7 @@ void space_add_body(Space *space, Body *body) {
 	gfc_list_append(space->bodies, body);
 }
 
-void space_add_static_body(Space *space, Body *body) {
+/*void space_add_static_body(Space* space, Body* body) {
 	if ((!space) || (!space->bodies) || (!body)) return;
-	gfc_list_append(space->bodies, body);
-}
+	gfc_list_append(space->staticBodies, body);
+}*/

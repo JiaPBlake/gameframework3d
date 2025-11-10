@@ -15,11 +15,17 @@
 
 typedef struct Body_S {
 	GFC_TextLine			name;
-	Entity					*ent;  //consider getting rid of position and velocity here, and just always using the ent's
+	Uint8					_inuse;  //Because I AM making a management system for Bodies
+	Entity					*ent;	 /**<Refernce to the Entity this Body belongs to*/  //consider getting rid of position and velocity here, and just always using the ent's
 	//GFC_Vector3D			position;
 	//GFC_Vector3D			velocity;
 	//GFC_Vector3D			acceleration;
-	GFC_List			   *volumes;
+	
+	
+	// ==== Bounding stuff
+	GFC_Primitive			*volume;	// uhhhhh pointer to  because whenever I make a body,  my Box shape will already exist IN Ent.
+								//I just need to declare a Primitive, set the type, set the prim.s = boundingBox and then When I set_body_volume()? I give the address of the prim I just declared. (in my configur function most likely)
+	//GFC_List			   *volumes;  //In the event I want to get specific with my Bodies' shapes
 
 
 	void				   *data;
@@ -38,8 +44,14 @@ typedef struct Body_S {
 typedef void body_collide_func(Body *self, Body *other, void *data); /**<prototype for a work function */
 
 Body* body_new();
-void body_free();
+void body_free(Body* b);
+void body_free_all();
 
+// To be used in Space, methinks
+void body_system_init(Uint32 max_bodies);
+
+// Set the volume of the body.
+void body_set_volume(Body* b, GFC_Primitive* v);
 
 //"I WILL need to set a callback function"
 	// Takes a function pointer  AS a paramter.  figure out this syntax

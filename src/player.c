@@ -138,10 +138,73 @@ Entity* player_get_the() {
 
 	return self;
 }*/
+Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added def file const char *
+{
+	slog("Made it to the player_new_entity function");
+	Entity* self;
+	PlayerEntityData* data; //lmfao make sure this is a pointer
+	
+	if (thePlayer) {
+		gfc_vector3d_copy(thePlayer->position, gfc_vector4dxyz(position));
+		slog("The Player already exists");
+		return thePlayer;
+	}
+	
+	self = entity_new();  //create the new entity [spot in our total Entity List]. Where-in its _inuse flag will be set.
+	//now, we have an empty section of memory to work with, to fill in all the data members of our Entity class
+	if (!self) {
+		slog("failed to spawn a new player entity");
+		return NULL;
+	}
+	entity_configure_from_file(self, "defs/player.def");
+
+	//position override from the parameters:
+	if (position.w > 0) { //if position is a negative vector, don't override, just use the one from the def file
+		//slog("Position override for Monster %s.  Should be at X position: %f",self->name, position.x);
+		gfc_vector3d_copy(self->position, gfc_vector4dxyz(position));
+		slog("Position override from World file: x: %f, y: %f, z: %f, w: %f", position.x, position.y, position.z, position.w);
+	}
+
+//Player-specific things to set.  AFTER the generic entity configuration:
+
+	//draw, think, update
+	self->think = player_think;  //Set my entity's Think function   TO the function we make in this file!
+	self->doGenericUpdate = 1;
+	//self->update = player_update;
+	self->update = player_update;
+
+
+	self->data_free = player_data_free;
+
+	data = gfc_allocate_array(sizeof(PlayerEntityData), 1);
+	if (!data) {
+		slog("Player entity could not allocate any data");
+	}
+	//now initialize all the player data I need to.
+
+	data->camera = camera_entity_spawn(self);
+
+	self->data = data;   //"data" is the type-associated version.
+	//Set my global variable. So others can find me with the player_get_the() function
+	thePlayer = self;
+
+	self->drawBounds = 1; //Testing bounds
+
+	slog("Player done");
+	return self;
+}
+
 Entity* player_new_entity_test(/*GFC_Vector3D position, const char* defFile*/) //added def file const char *
 {
 	Entity* self;
 	PlayerEntityData* data; //lmfao make sure this is a pointer
+	
+	if (thePlayer) {
+		slog("The Player already exists");
+		return thePlayer;
+	}
+	
+	
 	self = entity_new();  //create the new entity [spot in our total Entity List]. Where-in its _inuse flag will be set.
 	//now, we have an empty section of memory to work with, to fill in all the data members of our Entity class
 	if (!self) {
