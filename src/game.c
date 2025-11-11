@@ -131,7 +131,7 @@ int main(int argc,char *argv[])
     texture = gf3d_texture_load("models/sky/sky.png");
     slog("Skybox Mesh & Texture loaded");
 
-    world = world_load("defs/terrain.def");
+    world = world_load("defs/testLevel.def");
     //monster_spawn(testMonster2SpawnLoc, "defs/enemy_mover.def");
     slog("Beginning game loop");
     // main game loop    
