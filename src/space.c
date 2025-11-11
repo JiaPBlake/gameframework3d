@@ -110,7 +110,7 @@ void space_step(Space* space){
 			b2 = gfc_list_get_nth(space->bodies, i);
 			if (b2 == b1) continue; //Don't test against myself
 
-
+			body_test_body(b1, b2);
 
 		}
 

@@ -4,22 +4,25 @@
 	"texture": "models/dino/dino.png",
 	"origin": [ 0, 0, -5 ],
 	"boundingBox": {
-		"m": [ -7, -7, -6.8 ],
-		"s": [ 7, 7, 1 ]
+		"m": [ -7, -4.5, -6.8 ],
+		"s": [ 7, 8.5, 10.5 ]
 	},
 	"color": [ 47, 10, 107, 255 ],
-	"mask": "Player",
+	"mask": [
+		"Player",
+		""
+	],
 
 	"spawn_position": [ 0, 0, 10 ],
 	"spawn_rotation": [ 0, 0, 0 ],
 	"spawn_scale": [ 1, 1, 1 ],
 
 	"health": 1000,
-	"max_speed": 10,
-	"velocity": [ 3, 0, 3 ],
+	"max_speed": 3,
+	"velocity": [ 1, 1, 0 ],
 	"max_downward_acceleration": 2,
 	"acceleration factor": 10,
-	"acceleration": 2,
-	"acceleration_vector": [ 0.5, 0, 0.5 ]
+	"acceleration": 0.5,
+	"acceleration_vector": [ 0, 0, 0 ]
 
 }

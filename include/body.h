@@ -31,7 +31,7 @@ typedef struct Body_S {
 
 
 	void				   *data;
-	void					(*onCollide)(struct Body_S *self, struct Body_S *other, void *data);
+	void					(*onCollide)(struct Entity *self, struct Entity *other/*, void* data*/);
 	// Where each thing will most likely have its own Collision function for its own purposes
 
 
@@ -57,12 +57,18 @@ void body_set_volume(Body* b, GFC_Primitive* v);
 
 //"I WILL need to set a callback function"
 	// Takes a function pointer  AS a paramter.  figure out this syntax
-void body_set_collision(Body* b, body_collide_func* collide, void* data);
+void body_set_collision(Body* b, body_collide_func* collide/*, void* data*/);
 
 void body_reset_for_updates(Body* b, float factor);
 
-// 0 = no collide
-// 1 = collide
+
+/**
+ * @brief: Test two bodies to see if their volumes (boxes) collide
+ * @param: a - pointer to the host body
+ * @param: b - pointer to the body I'm testing against
+ * @return: 1 if body a overlaps with body b, 0 if it doesn't
+
+*/
 int body_test_body(Body *a, Body *b);
 
 #endif

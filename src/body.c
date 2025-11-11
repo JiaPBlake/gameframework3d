@@ -116,10 +116,12 @@ void body_set_volume(Body* b, GFC_Primitive *v) {
 }*/
 
 // Set the callback function for when this body collides
-void body_set_collision(Body* b, body_collide_func *collide, void *data) {
+void body_set_collision(Body* b, body_collide_func *collide/*, void* data*/) {
 	if ((!b) || (!collide)) return 0;
+	slog("The body's collision function has been set");
 	b->onCollide = collide;
-	b->data = data;   //oh.. I'm not using data..
+	
+	//b->data = data;   //oh.. I'm not using data..
 
 }
 
@@ -136,10 +138,10 @@ void body_reset_for_updates(Body* b, float factor) {
 
 // This is done in the Body loop OF the step loop.  For every Step that my body takes to try and get from Position A to Position B,  I run this test with myself, A,  vs every other body: b
 int body_test_body(Body *a, Body *b) {
-	int i, c;
-	int j, d;
-	GFC_Primitive *ap, *bp;
-	GFC_Primitive apTest, bpTest;   //These will be what we ACTUALLY use to do the collision test
+	//int i, c;
+	//int j, d;
+	GFC_Primitive *ap, *bp;  //The Primitives (shapes)
+	GFC_Primitive apTest, bpTest;   //The shapes translated into World space, so we can test if they overlap
 	int result;
 
 	if ((!a) || (!b)) return 0;
@@ -149,7 +151,6 @@ int body_test_body(Body *a, Body *b) {
 		
 	ap = a->volume; /*gfc_list_nth(a->volumes, i);*/
 	apTest = gfc_primitive_offset(*ap, a->stepPosition);  //"the offset needs to be My current Body position."
-
 	// ah!  I getchu.  Because the primitive (my box) is defined as a Corner & W,H,D   FROM my center...  I want the coordinates of the box (THE PRIMITIVE< 'ap') to now be in worldspace instead.
 
 	//d = gfc_list_count(b->volumes);
@@ -163,10 +164,14 @@ int body_test_body(Body *a, Body *b) {
 	// uhhh  do the sphere-sphere collide or the cube-cube collide
 	result = gfc_box_overlap(apTest.s.b, bpTest.s.b);
 	if (result) {
-		// if so, call the callback on A AND B   so they both know.
-		
-
 		slog("BOXES COLLIDING");
+		// if so, call the callback on A AND B   so they both know.
+		//a->onCollide(a->ent,b);
+		//monster_damage_player(Entity * self, Entity * collidedEnt);
+		//ent->update(ent)
+
+
+		
 		//if so, return 1
 		return 1;
 	}

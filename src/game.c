@@ -72,7 +72,6 @@ int main(int argc,char *argv[])
     //World:
     World* world;
     GFC_Vector3D contact;
-    Space* theSpace;
 
     //Player:   I wanna test player
     //Entity *player;
@@ -132,10 +131,8 @@ int main(int argc,char *argv[])
     texture = gf3d_texture_load("models/sky/sky.png");
     slog("Skybox Mesh & Texture loaded");
 
-    world = world_load("defs/testLevel.def");
-    theSpace = get_the_space();
+    world = world_load("defs/terrain.def");
     //monster_spawn(testMonster2SpawnLoc, "defs/enemy_mover.def");
-    slog("The space actually has: %i bodies", gfc_list_get_count(theSpace->bodies));
     slog("Beginning game loop");
     // main game loop    
     while(!_done)

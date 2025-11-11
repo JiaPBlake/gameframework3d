@@ -23,7 +23,6 @@ void entity_system_close();
 void entity_think(Entity* ent);
 void entity_configure(Entity* self, SJson* json);
 
-void entity_stay_in_world_bounds(Entity* ent);
 
 Entity* entity_new() {
 	int i;
@@ -147,6 +146,8 @@ void entity_configure(Entity* self, SJson* json) {
 	SJson* config = {0};
 	const char* collFilterMask = {0};
 
+	//entity_system_set_world();
+
 	//Let's get started .
 	const char* ent_name = sj_object_get_string(json, "name");
 	if (ent_name) {
@@ -181,12 +182,21 @@ void entity_configure(Entity* self, SJson* json) {
 		//  DO NOT !! Free 'config'.  Freeing this causes the overall json to be un-freeable, because a portion of the json is gone once you free `config`.
 
 		self->bounds = gfc_box_from_config(config);
-		if (__DEBUG) slog("The Entity `%s`'s bounds have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
-		self->body = body_new();
+		slog("The Entity `%s`'s bounds have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
+		
+		//Abandoning body for now
+		/*self->body = body_new();
 		// holy fuck. Body
 		body_set_volume(self->body, &self->bounds);
-		slog("Entity with name '%s' HAS SET ITS BODY!\nx: %f"/*, y: % f, z : % f, w : % f, h : % f, d : % f"*/, self->name, self->body->volume->s.b.x);
 
+		if(theWorld) {
+			space_add_body(theWorld->space, self->body);
+		}
+		else {
+			slog("Holy fuck no world.  Can't add the body to the world's list. Entity name: '%s'", self->name);
+		}
+		//slog("Entity with name '%s' HAS SET ITS BODY!\nx: %f"/*, y: % f, z : % f, w : % f, h : % f, d : % f"/, self->name, self->body->volume->s.b.x); //Jlog
+		*/
 
 	}
 	filename = NULL; //reset it highkey. Just in case
@@ -233,6 +243,7 @@ void entity_configure(Entity* self, SJson* json) {
 	sj_object_get_float(json, "max_downward_acceleration", &self->maxDownwardAccel);
 	sj_object_get_float(json, "acceleration factor", &self->accelerationFactor);
 	sj_object_get_float(json, "acceleration", &self->acceleration);
+	slog("Entity with name '%s', has acceleration: %f", self->name, self->acceleration);
 	
 	sj_object_get_vector3d(json, "velocity", &vec);
 	self->velocity = vec;
@@ -241,32 +252,8 @@ void entity_configure(Entity* self, SJson* json) {
 	sj_object_get_vector3d(json, "acceleration_vector", &vec);
 	self->velocity = vec;
 	gfc_vector3d_normalize(&self->acceleration_vector);
+	slog("Entity with name '%s', has acceleration vector: x: %f, y: %f, z: %f", self->name, vec.x, vec.y, vec.z);
 
-	/*
-	GFC_Vector2D accel = { 0 };
-	sj_object_get_vector2d(json, "acceleration", &accel);
-	if (accel.y != 0) {
-		//gfc_vector2d_copy(self->acceleration, (*accel));
-		self->acceleration = accel;
-		//slog("Acceleration in the y direction for this entity: %s is: %f",self->name, accel.y);
-		//gfc_vector2d_normalize(&self->acceleration);
-	}*/
-	/*float accel;  //highkey dk why this was here. probably an artifact of old thinking
-	sj_object_get_float(json, "acceleration", &accel);
-	if (accel) {
-		self->acceleration.y = accel;
-		slog("Acceleration in the y direction for this entity: %s is: %f", self->name, self->acceleration.y);
-	}*/
-
-	/*
-	int health;
-	sj_object_get_int(json, "health", &health);
-	self->health = health;
-	if (self->team & ETT_monsters && self->health <= 0) {
-		slog("We have a monster with no health.. that's a nono.");
-	}
-	self->firstCombat = 0;
-	*/
 	self->drawShadow = 0;
 	self->drawBounds = 0;
 	//GenericUpdate is set to 0 upon entity creation.
@@ -307,8 +294,15 @@ void entity_remove_collision_layer(Entity* self, EntityCollisionLayers layer) {
 
 
 
-void entity_system_set_world() {
+World* entity_system_set_world() {
 	theWorld = get_world();
+	if (theWorld->name) {
+		slog("Entity system has set to world to World '%s'", theWorld->name);
+	}
+	else {
+		slog("Entity system could not set the world");
+	}
+	return theWorld;
 }
 
 // -------------------
@@ -365,24 +359,26 @@ void entity_stay_in_world_bounds(Entity* ent) {
 	World* world = get_world();
 	if (!world) return;
 
-	if (ent->position.x > -world->worldBounds.x) {
+	//really I could AND SHOULD just do this through overlapping boxes teehee wait-  :| no. nvm, because even if they do overlap, I could teeter off the edge of my world for a while
+
+	if ((ent->position.x - ent->bounds.x )> -world->worldBounds.x) {
 		ent->position.x = -world->worldBounds.x + ent->bounds.x;
 		slog("STOP RIGHT THERE CRIMINAL SCUM");
 	}
-	if (ent->position.x < world->worldBounds.x) {
+	if ((ent->position.x + ent->bounds.x ) < world->worldBounds.x) {
 		ent->position.x = world->worldBounds.x - ent->bounds.x;
 		slog("STOP RIGHT THERE CRIMINAL SCUM!");
 	}
-	if (ent->position.y > -world->worldBounds.y) {
+	if ((ent->position.y - ent->bounds.y) > -world->worldBounds.y) {
 		ent->position.y = -world->worldBounds.y + ent->bounds.y;
 	}
-	if (ent->position.y < world->worldBounds.y) {
+	if ((ent->position.y + ent->bounds.y) < world->worldBounds.y) {
 		ent->position.y = world->worldBounds.y - ent->bounds.y;
 	}
-	if (ent->position.z > -world->worldBounds.z) {
+	if ((ent->position.z - ent->bounds.z) > -world->worldBounds.z) {
 		ent->position.y = -world->worldBounds.z + ent->bounds.z;
 	}
-	if (ent->position.z < world->worldBounds.z) {
+	if ((ent->position.z + ent->bounds.z) < world->worldBounds.z) {
 		ent->position.y = world->worldBounds.z - ent->bounds.z;
 	}
 	
@@ -426,15 +422,19 @@ GFC_Vector3D entity_get_floor_position() {
 Uint8 entity_world_floor_collision(Entity* ent, World* world, GFC_Vector3D* contactPoint)
 {
 	GFC_Vector3D up, down;  //Yup, 
-	up = gfc_vector3d(ent->position.x, ent->position.y, -ent->bounds.z);
+	GFC_Vector3D contact;
+	up = gfc_vector3d(ent->position.x, ent->position.y, (ent->bounds.d + ent->bounds.z));
+	if (contactPoint != NULL) {
+		contact = *contactPoint;
+	}
 
 	//up = gfc_vector3d( ent->bounds.x );
-	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, -5));
+	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, ent->bounds.z));
 	//  :|  on my life this shit is NOT tracking the world .  it's bc it's using the BLENDER Model's translation:  @z = 0.05
-	if (world_edge_test(world, up, down, contactPoint)) {
+	if (world_edge_test(world, up, down, &contact)) {
 		//So, the world edge test always returns a z coordinate of 0.05  'cause that's just how my World was built.  Now I need to DO something with it :D
 
-		ent->position.z = contactPoint->z - ent->bounds.z; //I will just set the entity's position in this very function.
+		ent->position.z = contact.z - ent->bounds.z; //I will just set the entity's position in this very function.
 		return 1;
 	}
 	return 0;
@@ -487,6 +487,114 @@ void entity_system_update_all() {
 		}
 	}
 }
+
+
+
+// ========    COLLISION CALLBACKS ==============
+
+//Does not operate on steps but.. at this point,, dw about it.
+	//I very much could do it with steps using bodies as a container for all step-important data (without Space) buut uh :upsidedown: teehee
+
+int entity_collision_check(Entity* self, Entity* other) { //the way he's doing Entity Collision
+	if ((!self) || (!other))  return 0;
+	//int i, c;
+	//int j, d;
+	GFC_Primitive ap, bp;  //The Primitives (shapes)
+	GFC_Primitive apTest, bpTest;   //The shapes translated into World space, so we can test if they overlap
+	int result = 0;
+
+//This block was copied from Body, and repurposed to work without Bodies in space because,,, idk enough about it to make it work
+	//for each primitive in a,  test each primitive in b
+	//c = gfc_list_count(a->volumes);
+	//for (i = 0; i < c; i++) {
+	//ap = a->volume; /*gfc_list_nth(a->volumes, i);*/
+	ap.type = 5; //bc 5 represents boxes I think
+	ap.s.b = self->bounds;
+	apTest = gfc_primitive_offset(ap, self->position);  //"the offset needs to be My current Body position."
+	// ah!  I getchu.  Because the primitive (my box) is defined as a Corner & W,H,D   FROM my center...  I want the coordinates of the box (THE PRIMITIVE< 'ap') to now be in worldspace instead.
+
+	//d = gfc_list_count(b->volumes);
+	//for (j = 0; j < d; j++) {
+	//bp = b->volume; /*gfc_list_nth(b->volumes, j);*/
+	bp.type = 5; //bc 5 represents boxes I think
+	bp.s.b = self->bounds;
+	bpTest = gfc_primitive_offset(bp, other->position);
+
+
+	//if (!entity_layer_check()) return 0;   //if there IS no layer, return 0.  So now we need to be sure that we set the mask to allow things to collide
+
+	result = gfc_box_overlap(apTest.s.b, bpTest.s.b);
+	if (result) slog("Boxes overlaped");
+	return result;
+
+}
+
+//ohh chat what is this,,	 WE GOIN' THROUGH THE WHOLE LIST  OH YEAH
+GFC_List* entity_collide_all(Entity* self) {  //Works and up to date
+	if (!self) return NULL;
+	//ohhhhhh we goin through the whole list-
+
+	GFC_List* entities;
+	entities = gfc_list_new();
+
+	int i;
+	for (i = 0; i < entity_system.entity_max; i++) { //iterate through the list of all our entities and see which ones we're colliding with
+		if (!entity_system.entity_list[i]._inuse) continue;  //if not in use. Skip
+		if (self == &entity_system.entity_list[i]) continue;  //Don't wanna collide against myself
+
+		if (entity_collision_check(self, &entity_system.entity_list[i])) {
+			gfc_list_append(entities, &entity_system.entity_list[i]);
+		}
+
+	}
+
+	if (!gfc_list_count(entities)) { //if, by the end of my for loop, I never collided with anything:
+		gfc_list_delete(entities);
+		return NULL;
+	}
+	return entities; //return the list. Please be sure to delete it after calling this function
+}
+
+
+//holy SHITTTtuh.
+	// I'm just gonna call this as I move in EVERY specific Update function
+void entity_check_all_for_collision(Entity *self) {
+
+}
+
+
+void monster_damage_player(Entity* self, Entity* collidedEnt) {
+	if (!self) {
+		slog("Monster entity does not exst. Will not damage");
+		return;
+	}
+	if (!collidedEnt) {
+		slog("Collided entity does not exst. Will not damage");
+		return;
+	}
+
+	slog("WE COLLIDED!!");
+	//CollisionFilterMask
+}
+
+void projectile_damage(Entity *projectile, Entity* collidedEnt) {
+	if (!projectile) {
+		slog("Projectile entity does not exst. Will not damage");
+		return;
+	}
+	if (!collidedEnt) {
+		slog("Collided entity does not exst. Will not damage");
+		return;
+	}
+
+	slog("WE COLLIDED!!");
+	//CollisionFilterMask
+}
+
+
+
+
+
 
 
 

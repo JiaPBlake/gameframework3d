@@ -19,6 +19,14 @@ typedef enum {
 	CFM_Projectile = 8
 }CollisionFilterMask;
 
+typedef enum {
+	ETT_none = 0,
+	ETT_player = 1,
+	ETT_monsters = 2,
+	ETT_obstacles = 4,
+	ETT_MAX = 7
+}EntityTeamType;
+
 //  If I want a list of Entities, I use a gfc_list() instead of ACCESSED EntitySystem's .entityList,   because entityList is OWNED by the EntitySystem...  and if accessed in literally any other file - world or otherwise - the WORLD will not own those entities. 
 
 //Forward declaration of the structure:
@@ -55,6 +63,7 @@ typedef struct Entity_S {
 
 	//That being said further.. I have no idea how to extract the Center of an OBJ file bc I am SO UNFAMILIAR WITH BLENDER!! WOOPIEE!!
 
+	EntityTeamType			team;
 	CollisionFilterMask		mask;	 /**only collide when there's overlap*/
 	GFC_Box					bounds;
 
@@ -121,11 +130,16 @@ void entity_configure_from_file(Entity* self, const char* filename);
 
 /**
  * @brief: Set the local world variable for entites to check the ground
+ * @returns: The active world
 */
-void entity_system_set_world();
+World *entity_system_set_world();
 
 
 // ==========  Collision =============
+
+int entity_collision_check(Entity* self, Entity* other);
+
+GFC_List* entity_collide_all(Entity* self);
 
 /**
  * @brief: Set the collision Mask of the Entity
@@ -140,6 +154,8 @@ void entity_set_collision_mask(Entity* self, const char* collFilterMask);
  * @return: 1 if it did leave the world, 0 if it didn't
 */
 int entity_basic_world_bounds_check(Entity* ent);
+
+void entity_stay_in_world_bounds(Entity* ent);
 
 /**
  * @brief: Set the floor position. Upon colliding with the floor, this function also takes on the responsibility of setting their position to be just above the floor.
@@ -156,6 +172,12 @@ Uint8 entity_world_floor_collision(Entity* ent, World* world, GFC_Vector3D* cont
  * @return: The vector representing the world's floor
 */
 GFC_Vector3D entity_get_floor_position();
+
+
+//  Callback functions for collision
+
+void monster_damage_player(Entity* self, Entity* collidedEnt);
+
 
 
 /**

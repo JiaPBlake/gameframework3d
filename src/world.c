@@ -165,7 +165,7 @@ World* world_load(const char* filename) {
 	const char* world_name = sj_object_get_string(json, "name");
 	if (world_name) {
 		gfc_line_cpy(world->name, world_name);  //Copy A into B  and make sure it's not longer than the length of a Line.
-		slog("Name copied:World '%s'",world_name);
+		//slog("Name copied: World '%s'",world_name); //Jlog
 	}
 
 	config = sj_object_get_value(json, "world");  //to ensure that the Json file I'm parsing IS the world object,, as I titled it in the terrain.def file
@@ -212,8 +212,44 @@ World* world_load(const char* filename) {
 
 	if (__DEBUG) slog("World with obj file name: %s should have been loaded", str);
 	
+	// =============
+	// Configuring Objects and whatnot
+
+	/*
 	space = space_new();
-	world->space = space;
+	
+	// Because of the way I do this,,,  The projectile's bodies - which are added IN the Projectile_new_entity() function - will be added before the normal entities' bodies.
+			// I COULD change it so that new normal entities do the same thing (stick it in their configure) but... hrm. idk !
+	if (space) {
+		space_set_iterations(space, 5);
+		slog("Space iterations set");
+		gfc_list_append(space->StaticMeshes, world->terrain);
+
+		// Like..  I COULD consider moving this. and not iteration through the final list here,  and instead add bodies along the way as I configure each. But we'll see
+
+		/*  // I am gonna move it, actually.  To make sure the indicies in the Body manager, usually match with their place in Space's gfc_list
+		c = gfc_list_get_count(world->entity_list);
+		slog("C is equal to: %i", c);
+		//For all the entities:
+		for (i = 0; i<c; i++) {
+			ent = (Entity *)gfc_list_get_nth(world->entity_list, i);
+			space_add_body(space, ent->body);
+		}
+		slog("The Space should have %i (normal entity) bodies", gfc_list_get_count(space->bodies));
+		/
+		
+		//For any static entities:
+	
+		
+		world->space = space;
+		theWorld = world;
+		entity_system_set_world();
+	}
+	else {
+		slog("Space was not made for the world");
+		world->space = NULL;
+	}
+	*/
 
 	// ==================   ENTITY LIST
 	world->entity_list = gfc_list_new();
@@ -256,34 +292,6 @@ World* world_load(const char* filename) {
 		slog("World's entity list should be: %i long", gfc_list_get_count(world->entity_list));
 	}
 	
-	// =============
-	// Configuring Objects and whatnot
-	
-	// Because of the way I do this,,,  The projectile's bodies - which are added IN the Projectile_new_entity() function - will be added before the normal entities' bodies.
-			// I COULD change it so that new normal entities do the same thing (stick it in their configure) but... hrm. idk !
-	if (space) {
-		space_set_iterations(space, 5);
-		slog("Space iterations set");
-		gfc_list_append(space->StaticMeshes, world->terrain);
-		
-		// Like..  I COULD consider moving this. and not iteration through the final list here,  and instead add bodies along the way as I configure each. But we'll see
-		c = gfc_list_get_count(world->entity_list);
-		slog("C is equal to: %i", c);
-		//For all the entities:
-		for (i = 0; i<c; i++) {
-			ent = (Entity *)gfc_list_get_nth(world->entity_list, i);
-			space_add_body(space, ent->body);
-		}
-		slog("The Space should have %i (normal entity) bodies", gfc_list_get_count(space->bodies));
-		//For any static entities:
-
-	}
-	else {
-		slog("Space was not made for the world");
-		world->space = NULL;
-	}
-
-
 	theWorld = world;
 	sj_free(json);  //Free the json once everything's loaded
 	return world;

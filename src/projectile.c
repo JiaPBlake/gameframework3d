@@ -178,11 +178,17 @@ Entity* projectile_new_entity(Entity *parent, const char* filename) // Yeah I'll
 	data->_fired = 0;
 
 	self->data = data;   //"data" is the type-associated version.
-
+	self->team = ETT_monsters;
 	projectile_configure(self, json);
 	slog("The configured projectile has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
 
-	space_add_body(get_the_space(), self->body);
+	//Space & Bodies:  (COLLISION)
+	//space_add_body(get_the_space(), self->body);
+
+	//which means I need to assign the callback function
+	//body_set_collision(self->body, body_collide_func * collide);
+
+
 	return self;
 }
 

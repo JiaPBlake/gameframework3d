@@ -37,6 +37,9 @@ void player_data_free(Entity* self);
 void player_think(Entity* self);
 void player_move_test(Entity* self);
 
+Uint8	_moving = 0;
+Uint8	_dead = 0;
+
 //if you want to make the player a global entity for other files to access
 Entity* thePlayer = NULL;
 
@@ -44,6 +47,7 @@ Entity* thePlayer = NULL;
 // "Rule of 3"s in programming: if ever we need a constant Constructor -  we'll need a Deconstructor  as well as a co-? Constructor
 typedef struct {
 	Entity		*camera;  //Camera entity that will follow us around. In case I need to access it
+	GFC_Color	originalColor;
 
 }PlayerEntityData;
 
@@ -140,7 +144,7 @@ Entity* player_get_the() {
 }*/
 Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added def file const char *
 {
-	slog("Made it to the player_new_entity function");
+	//slog("Made it to the player_new_entity function"); //Jlog
 	Entity* self;
 	PlayerEntityData* data; //lmfao make sure this is a pointer
 	
@@ -162,17 +166,17 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	if (position.w > 0) { //if position is a negative vector, don't override, just use the one from the def file
 		//slog("Position override for Monster %s.  Should be at X position: %f",self->name, position.x);
 		gfc_vector3d_copy(self->position, gfc_vector4dxyz(position));
-		slog("Position override from World file: x: %f, y: %f, z: %f, w: %f", position.x, position.y, position.z, position.w);
+		//slog("Position override from World file: x: %f, y: %f, z: %f, w: %f", position.x, position.y, position.z, position.w); //Jlog - Position override
 	}
 
 //Player-specific things to set.  AFTER the generic entity configuration:
 
 	//draw, think, update
 	self->think = player_think;  //Set my entity's Think function   TO the function we make in this file!
-	self->doGenericUpdate = 1;
+	self->doGenericUpdate = 0;
 	//self->update = player_update;
 	self->update = player_update;
-
+	self->team = ETT_player;
 
 	self->data_free = player_data_free;
 
@@ -183,6 +187,7 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	//now initialize all the player data I need to.
 
 	data->camera = camera_entity_spawn(self);
+	data->originalColor = self->color;
 
 	self->data = data;   //"data" is the type-associated version.
 	//Set my global variable. So others can find me with the player_get_the() function
@@ -190,11 +195,13 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 
 	self->drawBounds = 1; //Testing bounds
 
-	slog("Player done");
+	//slog("Player done"); //Jlog
 	return self;
 }
 
-Entity* player_new_entity_test(/*GFC_Vector3D position, const char* defFile*/) //added def file const char *
+
+//Depreciated
+/*Entity* player_new_entity_test(/*GFC_Vector3D position, const char* defFile asterisk/) //added def file const char *
 {
 	Entity* self;
 	PlayerEntityData* data; //lmfao make sure this is a pointer
@@ -225,7 +232,7 @@ Entity* player_new_entity_test(/*GFC_Vector3D position, const char* defFile*/) /
 
 	self->rotation.z = GFC_PI;
 
-	self->velocity.z = gfc_crandom();*/
+	self->velocity.z = gfc_crandom(); aseterisk/
 	
 	entity_configure_from_file(self, "defs/player.def");
 	//entity_configure_from_file(self, defFile);
@@ -260,7 +267,7 @@ Entity* player_new_entity_test(/*GFC_Vector3D position, const char* defFile*/) /
 
 	slog("Player done");
 	return self;
-}
+}*/
 
 /*
 //==============================	CONFIGURING MOVES
@@ -316,6 +323,13 @@ void player_set_camera_ent(Entity* self, Entity* cam) {
 	data->camera = cam;
 }
 
+// instead of trying to display text, I might just made my own color red lmfao
+/*void player_display_health() {
+	gf2d_font_draw_line_tag(char* text, FontTypes tag, GFC_Color color, GFC_Vector2D position);
+
+}*/
+
+
 void player_move_test(Entity *self) {
 	float move = 3;
 
@@ -350,25 +364,129 @@ void player_move_test(Entity *self) {
 }
 
 void player_think(Entity* self) {
+	if (!self) return;
+	self->acceleration_vector = gfc_vector3d(0,0,0);
+	_moving = 0;
 	
-	//uhhh this is most likely done in Update. Check your notes
-	  // hm.  For some reason  when I put move_test in update,  my movement lags behind a little..
+	if (gfc_input_command_down("walkforward")) {  //World Forward = +Y  Camera Forward is facing -Y
+		self->acceleration_vector.y = -self->acceleration;
+		_moving = 1;
+		//slog("Player's acceleration vector now has values:\nx: %f, y: %f, z: %f", self->acceleration_vector.x, self->acceleration_vector.y, self->acceleration_vector.z);
+	}
+	else if (gfc_input_command_down("walkbackward")) { //wait no this checks out actually. I just happen to be LOOKING in the negative y direction.
 
-	// FUCK  I think it's because my camera entity doesn't have an update,,
+		self->acceleration_vector.y = self->acceleration;
+		_moving = 1;
+	}
+	else {
+		self->acceleration_vector.y = 0;
+	}
+	if (gfc_input_command_down("walkright")) {
+		self->acceleration_vector.x = -self->acceleration;
+		_moving = 1;
+	}
+	else if (gfc_input_command_down("walkleft")) {
+		self->acceleration_vector.x = self->acceleration;
+		_moving = 1;
+	}
+	else {
+		self->acceleration_vector.x = 0;
+	}
+
+	// This block, primarily, is the one that's going to change once I implement gravity  (WHICH IS DIFFERENT FOR FLYING VS NOT FLYING LMFAO)
+	if (gfc_input_command_down("jump")) {
+		self->acceleration_vector.z = self->acceleration;
+		_moving = 1;
+	}
+	else if (gfc_input_command_down("crouch")) {
+		self->acceleration_vector.z = -self->acceleration;
+		_moving = 1;
+	}
+	else {
+		self->acceleration_vector.z = 0;
+	}
+
+	//world Edge test is:    Start is MY position. End would be where I wanna go.
+	//---------------------------------------------------------------------------  COLLISION
+	//Collision in class:    (Works !)
+	Entity* other;
+	GFC_List* others;
+	int i, c; //i for iterating.   c for getting the  gfc_list_count(others);  so that we can iterate  i < c
+
+	others = entity_collide_all(self);  //BE SURE TO DELETE THIS LIST ONCE WE'RE DONE WITH IT
+	if (others) { //if I'm colliding with ANYTHING:
+		c = gfc_list_count(others);
+		slog("Colliding with %i entities", c);
+		for (i = 0; i < c; i++) {
+			other = gfc_list_get_nth(others, i); //in my game, the player will really only be colliding with 1 thing at a time
+
+			if (other->team & ETT_monsters) {
+				// if I monster collides with me, I should take damage
+				slog("Colliding with %s", other->name);
+			}
+		}
+	}
+
+	gfc_list_delete(others);
+	//slog("collision list deleted");
 
 }
 void player_update(Entity* self) {
-	//slog("updating");
-	player_move_test(self);
+	if (!self) return;
+	float speed = 0;
+	PlayerEntityData* data;
+	data = self->data;
+	if (_dead && data) {
+		self->color = GFC_COLOR_RED;
+	}
+	else {
+		if(data) self->color = data->originalColor;
+	}
 
+
+	//slog("updating");
+	//player_move_test(self);
 	if (self->position.z < -30) {
 		slog("I'm negative");
 	}
-	//uhhh this is most likely done in Update. Check your notes
-	//player_move_test(self);
+	
+	
+	gfc_vector3d_add(self->velocity, self->velocity, self->acceleration_vector);
+	//slog("Player's velocity vector now has values:\nx: %f, y: %f, z: %f", self->velocity.x, self->velocity.y, self->velocity.z); //Jlog
+	
+	speed = gfc_vector3d_magnitude(self->velocity); //.. fuck. Yeah there's no way to avoid doing square root here
+	if (speed > self->maxSpeed) {
+		speed = self->maxSpeed;
+	}
+	//if I'm not moving I want my velocity to slow down
+	if (!_moving) {
+		speed -= self->acceleration; // Change my speed so that eventually I get down to 0!! :D
+		if (speed < 0) speed = 0;
+		//and, ofc, if I wanted to implement a minimum speed,  the check for min_speed would go right here
+		
+		//slog("Slowing down");
+	}
+	//slog("Speed is: %f", speed);
+	gfc_vector3d_normalize(&self->velocity);
+	gfc_vector3d_scale(self->velocity, self->velocity, speed);
+
+	//Ignore this If block.  I was just testing something:  There would be times where I could keep difting even when I wasn't moving. And it was because I allowed `speed` to drift into the negatives as I slowed down.
+	//if(!_moving && self->velocity.x && self->velocity.y && self->velocity.z){
+		//slog("My speed is: %f",speed);
+		//slog("(after scaling) velocity vector now has values:\nx: %f, y: %f, z: %f", self->velocity.x, self->velocity.y, self->velocity.z);	
+		//slog("Which is strange because my acceleration is:\nx: %f, y: %f, z: %f", self->acceleration_vector.x, self->acceleration_vector.y, self->acceleration_vector.z);
+	//}
+
+	//and then I would do any and all collision checking that limits my position HERE
+	gfc_vector3d_add(self->position, self->position, self->velocity);
+	entity_stay_in_world_bounds(self);
+	entity_world_floor_collision(self, get_world(), NULL);
+	
+
+	//player_display_health();
+
+	return;
 }
-
-
 
 
 /*

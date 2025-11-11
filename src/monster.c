@@ -147,6 +147,7 @@ Entity* monster_spawn(GFC_Vector4D position, const char* filename) {
 	self->think = monster_think_generic;
 	self->update = monster_update_generic;
 	monster_configure(self, json);
+	self->team = ETT_monsters;
 	slog("Monster with name, '%s' fully configured", self->name);
 	// Just in case this somehow either 1)  doesn't work to begin with,  or 2) gets messed up after Monster_configure ation
 	if (!data->playerRef) {
@@ -216,6 +217,8 @@ void monster_configure(Entity* self, SJson* json) {
 	MonsterEntityData* data;
 	const char* ent_type = { 0 };
 	entity_configure(self, json);
+	// By here,  the self->body should have been A) new()'d;  B)  it's volume set to the boundingBox;  and C) added to the Space's list
+
 	//slog("Entity configured. Back in monster");
 	data = self->data;
 	if (!data) return;
@@ -233,6 +236,8 @@ void monster_configure(Entity* self, SJson* json) {
 			data->monsterType = MT_Mover;
 			self->doGenericUpdate = 0;
 			//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
+
+			//self->body->onCollide = monster_damage_player; //The Collision callback has been set.  Now, it's up to body.c to call THIS function - WITH THE proper parameters
 
 		}
 		//Floor-bound enemies are bound to the ground, and will try to follow the player (until a certain vertical threshold)
@@ -544,7 +549,7 @@ void monster_update_projectile(Entity* self) {
 }
 
 
-//TODO:  WHEN I DO COLLISION, I have to fUCk with this things bounds :melting:
+//TODO:  WHEN I DO COLLISION, I have to fUCk with this thing's bounds :melting:
 void monster_update_tracker(Entity* self) {
 	MonsterEntityData* data;
 	GFC_Vector3D destinationVector = { 0 };
