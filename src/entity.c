@@ -53,7 +53,7 @@ Entity* entity_new() {
 
 void entity_free(Entity* ent) {
 	if (!ent) return;
-
+	slog("Entity '%s's position: x:%f, y:%f, z:%f", ent->name, ent->position.x, ent->position.y, ent->position.z);
 	//PLEASE be sure to comment out these slog statements once I start making a bunch of projectiles,, LOL
 	if (ent->name) slog("Entity with name: '%s' is about to be freed", ent->name); 
 	if (ent->data_free) ent->data_free(ent);  //IF I have a free function (for my internal data).
@@ -161,6 +161,8 @@ void entity_configure(Entity* self, SJson* json) {
 		slog("We have a monster with no health.. that's a nono.");
 	}*/
 
+	sj_object_get_int(json, "damage", &self->damage);
+
 	const char* filename = NULL;
 	filename = sj_object_get_string(json, "mesh");
 	if (filename) { //if it has a mesh
@@ -171,7 +173,7 @@ void entity_configure(Entity* self, SJson* json) {
 		//self->center = gfc_vector2d(sp_sz.x * 0.5, sp_sz.y * 0.5);
 		// oh .  Well, that's why I made the "origin" key, buttt still. double check
 		sj_object_get_vector3d(json, "origin", &vec);
-		self->drawOffset = vec;		//Where the origin is like..   .. :|  honestly, I'm not sure yet. Because I haven't worked with Blender much at all.
+		self->center = vec;		//Where the origin is like..   .. :|  honestly, I'm not sure yet. Because I haven't worked with Blender much at all.
 		if (__DEBUG) slog("Origin:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
 
 		//By god, there's a gfc_box_from_config function.
@@ -182,8 +184,8 @@ void entity_configure(Entity* self, SJson* json) {
 		//  DO NOT !! Free 'config'.  Freeing this causes the overall json to be un-freeable, because a portion of the json is gone once you free `config`.
 
 		self->bounds = gfc_box_from_config(config);
-		slog("The Entity `%s`'s bounds have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
-		
+		//slog("The Entity `%s`'s bounds have x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", self->name, self->bounds.x, self->bounds.y, self->bounds.z, self->bounds.w, self->bounds.h, self->bounds.d);
+		//Jlog
 		//Abandoning body for now
 		/*self->body = body_new();
 		// holy fuck. Body
@@ -243,7 +245,7 @@ void entity_configure(Entity* self, SJson* json) {
 	sj_object_get_float(json, "max_downward_acceleration", &self->maxDownwardAccel);
 	sj_object_get_float(json, "acceleration factor", &self->accelerationFactor);
 	sj_object_get_float(json, "acceleration", &self->acceleration);
-	slog("Entity with name '%s', has acceleration: %f", self->name, self->acceleration);
+	//slog("Entity with name '%s', has acceleration: %f", self->name, self->acceleration); //Jlog
 	
 	sj_object_get_vector3d(json, "velocity", &vec);
 	self->velocity = vec;
@@ -252,7 +254,7 @@ void entity_configure(Entity* self, SJson* json) {
 	sj_object_get_vector3d(json, "acceleration_vector", &vec);
 	self->velocity = vec;
 	gfc_vector3d_normalize(&self->acceleration_vector);
-	slog("Entity with name '%s', has acceleration vector: x: %f, y: %f, z: %f", self->name, vec.x, vec.y, vec.z);
+	//slog("Entity with name '%s', has acceleration vector: x: %f, y: %f, z: %f", self->name, vec.x, vec.y, vec.z); //Jlog
 
 	self->drawShadow = 0;
 	self->drawBounds = 0;
@@ -375,12 +377,13 @@ void entity_stay_in_world_bounds(Entity* ent) {
 	if ((ent->position.y + ent->bounds.y) < world->worldBounds.y) {
 		ent->position.y = world->worldBounds.y - ent->bounds.y;
 	}
-	if ((ent->position.z - ent->bounds.z) > -world->worldBounds.z) {
-		ent->position.y = -world->worldBounds.z + ent->bounds.z;
+	if ((ent->position.z - ent->bounds.z) > (world->worldBounds.d + world->worldBounds.z)) {
+		ent->position.z = (world->worldBounds.d + world->worldBounds.z) + ent->bounds.z;
 	}
 	if ((ent->position.z + ent->bounds.z) < world->worldBounds.z) {
-		ent->position.y = world->worldBounds.z - ent->bounds.z;
+		ent->position.z = world->worldBounds.z - ent->bounds.z;
 	}
+	if(ent->position.z > 300) slog("MUCH too high...");
 	
 }
 
@@ -524,7 +527,7 @@ int entity_collision_check(Entity* self, Entity* other) { //the way he's doing E
 	//if (!entity_layer_check()) return 0;   //if there IS no layer, return 0.  So now we need to be sure that we set the mask to allow things to collide
 
 	result = gfc_box_overlap(apTest.s.b, bpTest.s.b);
-	if (result) slog("Boxes overlaped");
+	//if (result) slog("Boxes overlaped");
 	return result;
 
 }

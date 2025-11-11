@@ -40,6 +40,11 @@ void player_move_test(Entity* self);
 Uint8	_moving = 0;
 Uint8	_dead = 0;
 
+//This could also be an entity thing:
+int healthDecreaseCooldown = 20;
+int healthDecreaseTimer = 0;
+void player_take_damage(Entity* self, int damage);
+
 //if you want to make the player a global entity for other files to access
 Entity* thePlayer = NULL;
 
@@ -50,6 +55,7 @@ typedef struct {
 	GFC_Color	originalColor;
 
 }PlayerEntityData;
+
 
 
 void player_data_free(Entity* self) {
@@ -330,6 +336,20 @@ void player_set_camera_ent(Entity* self, Entity* cam) {
 }*/
 
 
+//This should probably be an entity function..  so all my ents can take damage lol
+void player_take_damage(Entity* self, int damage) {
+	
+	if(healthDecreaseTimer <= 0) {
+		self->health = self->health - damage;
+		healthDecreaseTimer = healthDecreaseCooldown;
+		slog("Player health is now: %i",self->health);
+	}
+	else {
+		healthDecreaseTimer--;
+	}
+}
+
+
 void player_move_test(Entity *self) {
 	float move = 3;
 
@@ -367,7 +387,10 @@ void player_think(Entity* self) {
 	if (!self) return;
 	self->acceleration_vector = gfc_vector3d(0,0,0);
 	_moving = 0;
-	
+	if (self->health <= 0) {
+		_dead = 1;
+	}
+
 	if (gfc_input_command_down("walkforward")) {  //World Forward = +Y  Camera Forward is facing -Y
 		self->acceleration_vector.y = -self->acceleration;
 		_moving = 1;
@@ -416,17 +439,21 @@ void player_think(Entity* self) {
 	others = entity_collide_all(self);  //BE SURE TO DELETE THIS LIST ONCE WE'RE DONE WITH IT
 	if (others) { //if I'm colliding with ANYTHING:
 		c = gfc_list_count(others);
-		slog("Colliding with %i entities", c);
+		//slog("Colliding with %i entities", c);
 		for (i = 0; i < c; i++) {
 			other = gfc_list_get_nth(others, i); //in my game, the player will really only be colliding with 1 thing at a time
 
 			if (other->team & ETT_monsters) {
 				// if I monster collides with me, I should take damage
-				slog("Colliding with %s", other->name);
+				if (healthDecreaseTimer <= 0) {
+					player_take_damage(self, other->damage);
+					healthDecreaseTimer = healthDecreaseCooldown;
+				}
+				//slog("Colliding with %s", other->name);
 			}
 		}
 	}
-
+	healthDecreaseTimer--;
 	gfc_list_delete(others);
 	//slog("collision list deleted");
 
@@ -477,10 +504,17 @@ void player_update(Entity* self) {
 		//slog("Which is strange because my acceleration is:\nx: %f, y: %f, z: %f", self->acceleration_vector.x, self->acceleration_vector.y, self->acceleration_vector.z);
 	//}
 
+	// GRAVITY???
+	//self->velocity.z -= self->maxDownwardAccel; //holy fuck flight sim gravity does NOTTTTT WORK LIKE THISS
+
 	//and then I would do any and all collision checking that limits my position HERE
 	gfc_vector3d_add(self->position, self->position, self->velocity);
 	entity_stay_in_world_bounds(self);
-	entity_world_floor_collision(self, get_world(), NULL);
+	// If I touch the floor I can gain some health back
+	if (entity_world_floor_collision(self, get_world(), NULL)) {
+		_dead = 0;
+		self->health += 20;
+	}
 	
 
 	//player_display_health();

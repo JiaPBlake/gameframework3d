@@ -18,6 +18,9 @@ typedef struct {
 	float followDistance;
 	float angle;
 
+	//let's fucking go baby. realistic flying camera:
+
+
 }CameraEntityData;
 
 void camera_entity_free(Entity* self) {
@@ -255,6 +258,19 @@ Entity* camera_entity_spawn(Entity *target) {
 	gf3d_camera_look_at(target->position, &self->position);
 
 	return self;
+}
+
+// Because I don't wanna FUCK UP my current spawn function or anything
+void camera_ent_add_on_flying(Entity *self) {
+
+}
+
+void camera_entity_think_fly(Entity* self) {
+
+}
+
+void camera_entity_update_fly(Entity *self) {
+
 }
 
 //eof

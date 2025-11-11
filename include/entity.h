@@ -35,6 +35,7 @@ typedef struct Entity_S {
 	Uint8				_inuse;
 	GFC_TextLine		name;
 	int					health;
+	int					damage;
 
 
 	//Actually we want a model, but for now we're gonna call it Mesh
@@ -48,8 +49,8 @@ typedef struct Entity_S {
 	GFC_Vector3D			scale;
 	
 	//	COLLISION:
-
-	GFC_Vector3D		drawOffset;  //hm. wait I don't need to implement it like this
+	GFC_Vector3D			center;
+	GFC_Vector3D			drawOffset;  //hm. wait I don't need to implement it like this
 	/**< If I do use this to implement it, I would use it purely as a draw offset..
 	i.e. the Agumon's Blender model had its origin like partway through its head.
 	SO!  For me to draw it iteracting with the floor, to ensure it's head doesn't act like it's feet, I would set the draw offset.

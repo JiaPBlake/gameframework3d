@@ -53,6 +53,11 @@ static SpawnPair spawn_list[] =
 		"defs/enemy_tower.def", //name of the def file
 		monster_spawn //assign the spawn function
 	},
+	{
+		"test_monster", //name
+		"defs/testMonster.def", //name of the def file
+		monster_spawn //assign the spawn function
+	},
 	/*
 	{
 		"cave_f", //name

@@ -6,7 +6,7 @@
 		"worldPosition": [ 0, 0, 0 ],
 		"boundingBox": {
 			"m": [ -300, -300, -150 ],
-			"s": [ 600, 600, 600 ]
+			"s": [ 600, 600, 400 ]
 		},
 
 		"#COMMENT": "Imagine you have a light that's part of the world! :D",
@@ -30,15 +30,15 @@
 			},
 			{
 				"name": "enemy_projectile",
-				"position": [ 30, 30, 5, 1 ]
+				"position": [ 250, 250, 5, 1 ]
 			},
 			{
 				"name": "enemy_tracker",
-				"position": [ 30, -30, 5, 1 ]
+				"position": [ 250, -250, 5, 1 ]
 			},
 			{
 				"name": "enemy_tower",
-				"position": [ -20, -30, 5, 1 ]
+				"position": [ -250, -250, 5, 1 ]
 			}
 
 		]

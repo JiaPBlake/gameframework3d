@@ -25,7 +25,7 @@ typedef struct {
 
 
 	Uint8				_targetLocked; /**< Flag to determine whether my straight-flying projectile has determined its direction. Because once it has, I need not change my direction at all*/
-	Uint8				_targetPassed; /**< Flag to determine whether I got close to the target entity (so that if I miss, I can blow up earlier than my TTL)*/
+	Uint8				_targetHit;		//repurposed.	/**< Flag to determine whether I got close to the target entity (so that if I miss, I can blow up earlier than my TTL)*/
 	int					ttl; /**< The Time To Live of my projectile. Will be ent_free'd when this value is 0 or less*/
 	int					time; //to store the tll cap for when I reset it lol
 
@@ -75,7 +75,7 @@ void projectile_configure_behavior_functions(Entity* self) {
 
 	}
 	else if (data->projType & PT_Monster_Straight) {
-		slog("Straight projectile found: %s. Parent that createdi t is: %s. Setting Think and Update", self->name, data->parent->name);
+		//slog("Straight projectile found: %s. Parent that createdi t is: %s. Setting Think and Update", self->name, data->parent->name); //Jlog
 
 		self->think = projectile_straight_think;
 		self->update = projectile_straight_update;
@@ -84,7 +84,7 @@ void projectile_configure_behavior_functions(Entity* self) {
 		//if (data->projType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
 	}
 	else if (data->projType & PT_Monster_Tracking) {
-		slog("Tracking projectile found: %s. Parent that createdi t is: %s. Setting Think and Update", self->name, data->parent->name);
+		//slog("Tracking projectile found: %s. Parent that createdi t is: %s. Setting Think and Update", self->name, data->parent->name); //Jlog
 
 		self->think = projectile_homing_think;
 		self->update = projectile_homing_update;
@@ -174,13 +174,13 @@ Entity* projectile_new_entity(Entity *parent, const char* filename) // Yeah I'll
 	//now initialize all the data I need to.
 	data->playerRef = player_get_the();
 	data->parent = parent;
-	data->_targetPassed = 0; //Instead of risking things breaking by turning _inuse on and off,  I'm just gonna use this flag to enable or disable the think functions
+	data->_targetHit = 0; //Instead of risking things breaking by turning _inuse on and off,  I'm just gonna use this flag to enable or disable the think functions
 	data->_fired = 0;
 
 	self->data = data;   //"data" is the type-associated version.
 	self->team = ETT_monsters;
 	projectile_configure(self, json);
-	slog("The configured projectile has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
+	//slog("The configured projectile has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
 
 	//Space & Bodies:  (COLLISION)
 	//space_add_body(get_the_space(), self->body);
@@ -215,11 +215,11 @@ void set_projectile_active(Entity* projectile, Uint8 flagValue) {
 	projectile->position = data->parent->position;
 
 	if (flagValue == 0) {
-		projectile->scale = gfc_vector3d(0,0,0);
+		projectile->scale = gfc_vector3d(0, 0, 0);
 		projectile->velocity = gfc_vector3d(0, 0, 0);
 		//projectile->position = data->parent->position;
 		//slog("Projectile's postion is: x:%f, y:%f, z:%f", projectile->position.x, projectile->position.y, projectile->position.z);
-		data->_targetPassed = 0;
+		data->_targetHit = 0;
 	}
 	else {
 		gfc_vector3d_copy(projectile->scale, data->originalScale);
@@ -235,10 +235,10 @@ void projectile_straight_think(Entity* self) {
 	data = self->data;
 	if (!data->_fired) return;
 	//This works.  Fantastic
-	
+
 	//slog("PROJECTILE THINKING");
 
-	if(!data->_targetLocked){
+	if (!data->_targetLocked) {
 		data->playerRef = player_get_the();
 		data->destination = data->playerRef->position;
 		//gfc_vector3d_normalize(&data->destination);
@@ -267,6 +267,12 @@ void projectile_homing_think(Entity* self) {
 	if (data->ttl > 0) {
 		data->ttl--;
 		//slog("TTL decreased");
+	}
+
+	if(entity_collision_check(self, data->playerRef)){
+		//slog("Hit the player");
+		data->_targetHit = 1;
+		data->ttl = 0;
 	}
 
 }
@@ -347,7 +353,7 @@ void projectile_homing_update(Entity* self) {
 		//entity_free(self);
 
 		set_projectile_active(self, 0);
-		slog("Projectile (Homing) TTL exceeded. Projectile reset");
+		//slog("Projectile (Homing) TTL exceeded. Projectile reset");
 		return;
 	}
 

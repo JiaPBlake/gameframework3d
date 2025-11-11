@@ -2,17 +2,17 @@
 	"name": "enemy_projectile",
 	"mesh": "models/dino/dino.obj",
 	"texture": "models/dino/dino.png",
-	"origin": [ 0, 0, -5 ],
+	"origin": [ 0, -0.25, -1.5 ],
 	"boundingBox": {
-		"m": [ -7, -7, -6.8 ],
-		"s": [ 7, 7, 1 ]
+		"m": [ -3.5, -4.5, -6.8 ],
+		"s": [ 7, 4.25, 5.25 ]
 	},
 	"color": [ 20, 20, 255, 255 ],
 	"type": "projectile",
 	"mask": "Monster",
 
 	"spawn_position": [ 0, 0, 3 ],
-	"spawn_rotation": [ 0, 0, 0 ],
+	"spawn_rotation": [ 45, 0, 0 ],
 	"spawn_scale": [ 1, 1, 1 ],
 
 	"health": 200,

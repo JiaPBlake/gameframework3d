@@ -42,6 +42,7 @@ typedef struct {
 	GFC_Vector3D	originalPosition;
 	float			growthFactor;
 	float			maxHeight;
+	GFC_Box			originalBounds;
 
 	Entity			*playerRef;
 	void			(*getPlayerRef)(Entity* self);
@@ -70,6 +71,8 @@ void monster_update_tracker(Entity* self);
 
 void monster_think_tower(Entity* self);
 void monster_update_tower(Entity* self);
+
+void monster_recalc_bounds(Entity* self);
 
 void monster_configure(Entity* self, SJson* json);
 void monster_configure_behavior_functions(Entity* self);
@@ -158,6 +161,9 @@ Entity* monster_spawn(GFC_Vector4D position, const char* filename) {
 	if (position.w > 0) { //if position is a negative vector, don't override, just use the one from the def file
 		//slog("Position override for Monster %s.  Should be at X position: %f",self->name, position.x);
 		gfc_vector3d_copy(self->position, gfc_vector4dxyz(position));
+		if (data->monsterType & MT_Tower) {
+			data->originalPosition = self->position;
+		}
 	}
 
 	sj_free(json);
@@ -232,7 +238,7 @@ void monster_configure(Entity* self, SJson* json) {
 	if (ent_type) {
 		//Mover enemies are monsters that fly and move toward the player
 		if (gfc_strlcmp(ent_type, "mover") == 0) {
-			slog("Mover monster found: %s. Assigning Type MOVER", self->name);
+			//slog("Mover monster found: %s. Assigning Type MOVER", self->name);
 			data->monsterType = MT_Mover;
 			self->doGenericUpdate = 0;
 			//Consider configuring  i.e. Declaring the  pathToPlayer list of coordinates here
@@ -251,7 +257,7 @@ void monster_configure(Entity* self, SJson* json) {
 			//slog("Projectile monster found: %s", self->name);
 			data->monsterType = MT_Projectile;
 			sj_object_get_float(json, "projectile_cooldown", &data->projectileCooldown);
-			slog("The projectile monster with name '%s' has a Projectile Cooldown set to %f",self->name, data->projectileCooldown);
+			//slog("The projectile monster with name '%s' has a Projectile Cooldown set to %f",self->name, data->projectileCooldown);
 			slog("Creating the Projectile monster's projectile ENTITY now:");
 			data->projectile = projectile_new_entity(self, "defs/projectile_straight.def");
 
@@ -263,7 +269,7 @@ void monster_configure(Entity* self, SJson* json) {
 			slog("The value of anglesTest: x: %f, y: %f, z: %f", anglesTest.x, anglesTest.y, anglesTest.z);
 			*/
 
-			data->_projectileFired = 0;
+			data->_projectileFired = 1;
 			data->projectileCounter = 0;
 		}
 		//Tracker enemies are stationary, fire heat-syncing (tracking) projectiles.
@@ -287,8 +293,12 @@ void monster_configure(Entity* self, SJson* json) {
 			sj_object_get_float(json, "growth_factor", &data->growthFactor);
 			sj_object_get_float(json, "max_height", &data->maxHeight);
 			data->originalPosition = self->position;
+			//slog("Tower's position: x:%f, y:%f, z:%f", self->position.x, self->position.y, self->position.z);
 			data->originalScale = self->scale;
-
+			//slog("Tower monster found. Recalculating bounds");
+			//data->originalBounds = self->bounds;
+			//monster_recalc_bounds(self);
+			//slog("Configured. Rest is Update:");
 		}
 		//else if (gfc_strlcmp(ent_type, "item") == 0) {
 		//	//slog("Treasure entity found");
@@ -313,25 +323,16 @@ void monster_configure(Entity* self, SJson* json) {
 	else {
 		slog("Monster type could not be read from the json");
 	}
+
+	//Based on the scale that we read,  set the bounds
+	data->originalBounds = self->bounds;
+	monster_recalc_bounds(self);
 	self->data = data; //I literally don't HAVE to do this but something in my brain flags me when I don't have the line here.
 }
 
 
 void monster_think_generic(Entity* self) {
-	MonsterEntityData* data;
-	if ((!self) || (!self->data)) return;
-	data = self->data;
-	
-	gfc_vector3d_add(self->position, self->position, self->velocity); //move
-
-	if (entity_basic_world_bounds_check) {
-		gfc_vector3d_add(self->position, self->position, gfc_vector3d(0, 0, 0)); //Just send it back to the origin
-	}
-	
-	if ((self->velocity.x) || (self->velocity.y)) {
-		self->rotation.z = gfc_vector2d_angle(gfc_vector3dxy(self->velocity) ); //look in the direction I'm moving
-	}
-
+	entity_world_floor_collision(self, get_world(), NULL);
 }
 
 
@@ -469,7 +470,7 @@ void monster_think_tower(Entity* self) {
 // ===== UPDATE FUNCTIONS =======
 
 void monster_update_generic(Entity* self) {
-	gfc_vector3d_add(self->position, self->position, gfc_vector3d(10, 10, 10));
+	gfc_vector3d_add(self->position, self->position, gfc_vector3d(0, 0, 0));
 }
 
 //and then his Update function is just the foor test.
@@ -534,7 +535,7 @@ void monster_update_projectile(Entity* self) {
 		//slog("in range");
 		//If the flag is 0 (We have not fired the proj), fire it
 		if (!data->_projectileFired) {
-			//slog("PEW PEW");
+			slog("PEW PEW");
 			set_projectile_active(data->projectile, 1);  //Make MY projectile active.
 			data->_projectileFired = 1;
 		}
@@ -550,6 +551,7 @@ void monster_update_projectile(Entity* self) {
 
 
 //TODO:  WHEN I DO COLLISION, I have to fUCk with this thing's bounds :melting:
+// heheee I thinkk I achieved this while I was working on tower
 void monster_update_tracker(Entity* self) {
 	MonsterEntityData* data;
 	GFC_Vector3D destinationVector = { 0 };
@@ -575,6 +577,35 @@ void monster_update_tracker(Entity* self) {
 
 }
 
+// It has come to my attention that this doesn't even achieve the effect I wanted it to because the god damn object data doesn't MOVE
+void monster_recalc_bounds(Entity* self) {
+	if (!self) return;
+	GFC_Box originalBounds = {0};
+	gfc_box_cpy(originalBounds, self->bounds);
+	MonsterEntityData* data;
+	data = self->data;
+	if (data) {
+		originalBounds = data->originalBounds;
+	}
+
+	//  Origin:      [ 0, -0.25, -1.5 ],  The origin never changes.
+	//  Bounds: "m": [ -7, -4.5, -6.8 ],
+	//			"s": [ 14,  8.5, 10.5]
+	
+	self->bounds.w = originalBounds.w * self->scale.x;
+	if (self->bounds.w < 0.01) self->bounds.w = 0.01;
+	self->bounds.x = (self->bounds.w * -1)*0.5 + self->center.x;
+	self->bounds.h = originalBounds.h * self->scale.y;
+	if (self->bounds.h < 0.01) self->bounds.h = 0.01;
+	self->bounds.y = (self->bounds.h * -1)*0.5 + self->center.y;
+	self->bounds.d = originalBounds.z * self->scale.z;
+	if (self->bounds.d < 0.01) self->bounds.d = 0.01;
+	self->bounds.z = (self->bounds.d * -1)*0.5 + self->center.z;
+	//slog("Monster center is:  x: %f, y: %f, z: %f", self->center.x, self->center.y, self->center.z);
+	//slog("Monster, with scale y: %f, should now have a bounds.y = %f, and bounds.h = %f",self->scale.y, self->bounds.y, self->bounds.h);
+
+}
+
 void monster_update_tower(Entity* self) {
 	MonsterEntityData* data;
 	GFC_Vector3D destinationVector = { 0 };
@@ -591,6 +622,7 @@ void monster_update_tower(Entity* self) {
 		if (self->position.z < data->maxHeight) {
 			self->position.z += data->growthFactor * 2;
 			self->scale.z += data->growthFactor;
+			monster_recalc_bounds(self);
 		}
 	}
 	else {
@@ -598,10 +630,12 @@ void monster_update_tower(Entity* self) {
 		if (self->position.z > data->originalPosition.z) {
 			self->position.z -= data->growthFactor*2;
 			self->scale.z -= data->growthFactor;
+			monster_recalc_bounds(self);
 		}
 		else {
 			self->scale = data->originalScale;
 			self->position = data->originalPosition;
+			self->bounds = data->originalBounds;
 		}
 	}
 }
