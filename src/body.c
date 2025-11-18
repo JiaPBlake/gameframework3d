@@ -1,5 +1,7 @@
 #include "simple_logger.h"
 
+
+#include "entity.h"
 #include "body.h"
 
 typedef struct {
@@ -14,7 +16,7 @@ static BodySystem body_system = { 0 };
 void body_system_close();
 
 
-Body* body_new() {
+Body* body_new(void* entParent) {
 	/*Body* b; //This was from before I made the management system
 	b = gfc_allocate_array(sizeof(Body), 1);
 	if (!b) return NULL;*/
@@ -26,6 +28,12 @@ Body* body_new() {
 			if (!body_system.body_list[i]._inuse) {
 				//Set all the defaults   (We will generate the Matrix on a per-usage basis)
 				body_system.body_list[i]._inuse = 1;
+				//Let's try to set up the relationship between Bodies and Entities:
+				if (entParent != NULL) {
+					body_system.body_list[i].data = (Entity*)entParent; //NO IDEA if this type casting is going to work lmfao.  //JBody
+				} // it's possible that I should go about this by making the BodyData structure,  and having the data's only data member be the Entity..?
+
+
 				slog("Created a new body. Index: %i",i);
 			// I'm going to use a SINGLE box (or.. circle ig) per Body just to be sure this works.  Maybe one day I'll implement more than 1 volume per body.. (I am lying so hard)
 				//body_system.body_list[i].volumes = gfc_list_new(); //TO BE FREED

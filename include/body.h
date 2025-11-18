@@ -18,6 +18,11 @@ typedef struct Body_S {
 	Uint8					_inuse;  //Because I AM making a management system for Bodies
 	//Entity					*ent;	 /**<Refernce to the Entity this Body belongs to*/  //consider getting rid of position and velocity here, and just always using the ent's
 	//oh good god. this causes a circular dependency .  nvm. Just gonna have to keep updating position and whatnot when I test it FROM entity.. or,, where ever
+	
+	// by the gods.  we're gonna use a void pointer
+	void					*data;
+	void					(*onCollide)(struct Entity* self, struct Entity* other/*, void* data*/);
+	// Where each thing will most likely have its own Collision function for its own purposes
 
 	GFC_Vector3D			position;
 	GFC_Vector3D			velocity;
@@ -28,11 +33,6 @@ typedef struct Body_S {
 	GFC_Primitive			*volume;	// uhhhhh pointer to  because whenever I make a body,  my Box shape will already exist IN Ent.
 								//I just need to declare a Primitive, set the type, set the prim.s = boundingBox and then When I set_body_volume()? I give the address of the prim I just declared. (in my configur function most likely)
 	//GFC_List			   *volumes;  //In the event I want to get specific with my Bodies' shapes
-
-
-	void				   *data;
-	void					(*onCollide)(struct Entity *self, struct Entity *other/*, void* data*/);
-	// Where each thing will most likely have its own Collision function for its own purposes
 
 
 	// Instead of taking one giant leap to the place I want ot end up,  I am going to divide it into smaller steps -- like a tenth, and make little baby 
