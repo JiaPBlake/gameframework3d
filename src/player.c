@@ -522,11 +522,11 @@ void player_think(Entity* self) {
 		self->acceleration_vector.y = 0;
 	}
 	if (gfc_input_command_down("walkright")) {
-		self->acceleration_vector.x = self->acceleration;
+		self->acceleration_vector.x = -self->acceleration;
 		_moving = 1;
 	}
 	else if (gfc_input_command_down("walkleft")) {
-		self->acceleration_vector.x = -self->acceleration;
+		self->acceleration_vector.x = self->acceleration;
 		_moving = 1;
 	}
 	else {
@@ -580,7 +580,6 @@ void player_think(Entity* self) {
 		data->angle_vector.y += data->turn;
 	}
 
-	//I don't know why player's is reversed from camera, but fuck it, honestly...
 	if (gfc_input_command_down("panup")) {
 		data->angle_vector.x += data->turn;
 		//data->myQuat.angle += data->turn;

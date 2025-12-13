@@ -1,0 +1,29 @@
+{
+  "window_name": "Flight UI",
+  "window_sprite": "",
+  "window_sprite_size": [ 1280, 720 ],
+  "window_bounds": [ 0, 0, 1280, 720 ],
+  "window_position": [ 0, 0 ],
+  "labels": [
+    {
+      "name": "Welcome text",
+      "text": "Welcome to Dragon Tamers",
+      "tag": "dialogue",
+      "font_size": 3,
+      "color": [ 255, 20, 20, 255 ],
+      "position": [ 400, 100 ],
+      "invisible":1
+    }
+  ],
+  "images": [
+    {
+      "name": "Radar_bg",
+      "sprite": "images/ui/radar_bg.png",
+      "sprite_size": [ 250, 250 ],
+      "bounds": [ -125, -125, 250, 250 ],
+      "spriteFPL": 1,
+      "position": [ 515, 475 ]
+    }
+  ]
+
+}

@@ -34,6 +34,9 @@
 //J add: Nov 9 (early morning Nov 10)  oh boy here we go.
 //#include "body.h"   body is in -> space -> in world
 
+// Dec 12:  Ohhh yeah.. UI system.....
+#include "window.h" // includes ui  -> includes [my] text
+
 extern int __DEBUG;
 
 static int _done = 0;
@@ -78,6 +81,7 @@ int main(int argc,char *argv[])
 
     // Radar Sprite
     Sprite* radarbg;
+    UI_Window* testWindow;
 
     //Sound ??
     GFC_Sound* test_sound;
@@ -94,6 +98,11 @@ int main(int argc,char *argv[])
     //gf3d init         here's where we get to Vulkan
     gf3d_vgraphics_init("config/setup.cfg");
     gf2d_font_init("config/font.cfg");
+    //J add 3 lines:
+    text_init(1000);
+    ui_system_init(100);
+    window_system_init(15);
+
     gfc_action_init(1024);
     gf2d_actor_init(1000);
 
@@ -117,6 +126,14 @@ int main(int argc,char *argv[])
     srand(SDL_GetTicks());
     slog_sync();
     //bg = gf2d_sprite_load_image("images/bg_flat.png");
+    radarbg = gf2d_sprite_load("images/ui/radar_bg.png", 250, 250,1);
+
+    testWindow = window_new();
+    window_configure_from_file(testWindow, "defs/ui/window_flight_ui.def");
+    if (testWindow->name) {
+        slog("Test Window DOES infact have a name: %s",testWindow->name);
+    }
+
     gf2d_mouse_load("actors/mouse.actor");
     //J add:
     //mesh = gf3d_mesh_load_obj("models/dino/dino.obj");
@@ -189,6 +206,8 @@ int main(int argc,char *argv[])
 
                 //2D draws
                 //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0));
+                window_draw(testWindow);
+                gf2d_sprite_draw_simple(radarbg, gfc_vector2d(50,150),0);
                 
                 gf2d_font_draw_line_tag("ALT+F4 to exit",FT_H1,GFC_COLOR_WHITE, gfc_vector2d(10,10));
                 gf2d_mouse_draw();
@@ -204,6 +223,7 @@ int main(int argc,char *argv[])
     Mix_FreeMusic(music);
     gf3d_mesh_free(mesh);
     gf3d_texture_free(texture);
+    window_free(testWindow);
     entity_free(testMonster);
 
     world_free(world);

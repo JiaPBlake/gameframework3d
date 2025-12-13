@@ -78,6 +78,7 @@ void gf2d_font_image_new(
     gfc_list_append(font_manager.font_images,image);
 }
 
+// Matches font, then color AND then text
 FontImage *gf2d_font_image_get(
     GFC_TextBlock   text,
     GFC_Color       color,

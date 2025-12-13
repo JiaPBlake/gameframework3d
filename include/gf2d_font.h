@@ -74,6 +74,12 @@ void gf2d_font_update();
  */
 FontTypes gf2d_font_type_from_text(const char *buf);
 
+/**
+ * @brief retrieve a font based on its font type
+ * @param tag - the FontType to use to search
+ * @return pointer to the font that matches the ta, or NULL on a bad tag
+ */
+Font* gf2d_font_get_by_tag(FontTypes tag);
 
 /**
  * @brief draw text to the screen overlay layer
