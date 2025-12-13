@@ -7,6 +7,9 @@
 
 #include "camera_entity.h"
 #include "player.h"
+
+#include "projectile.h" // Both to spawn the player's projectile, and ALSO! To configure the projectiles before any other entity needs the
+
 /*
 #include "camera.h"
 #include "collision.h"
@@ -39,6 +42,8 @@ void player_move_test(Entity* self);
 
 Uint8	_moving = 0;
 Uint8	_dead = 0;
+Uint8	_flying = 0;
+Uint8	_attacking = 0; //definitely gonna wanna make more than one of these  for the TYPE of attack.  but.. yeah !
 
 //This could also be an entity thing:
 int healthDecreaseCooldown = 20;
@@ -51,8 +56,26 @@ Entity* thePlayer = NULL;
 
 // "Rule of 3"s in programming: if ever we need a constant Constructor -  we'll need a Deconstructor  as well as a co-? Constructor
 typedef struct {
-	Entity		*camera;  //Camera entity that will follow us around. In case I need to access it
-	GFC_Color	originalColor;
+	Entity			*camera;  //Camera entity that will follow us around. In case I need to access it
+	GFC_Color		originalColor;
+	Mesh			*mesh_original; // The original (T-posing) mesh of the dino
+	Mesh			*mesh_flying_wing_up; // The mesh to use when flying  (Wing up)
+
+
+	Entity			*projectile;
+	Uint8			_projectileFired;
+	float			projectileCooldown;
+	float			projectileCounter;
+
+	GFC_Vector3D	forward_vector;
+	GFC_Vector3D	up_vector;
+	GFC_Vector3D	right_vector;
+	GFC_Vector3D	movement_vector; //This should be a normal vector
+	
+	GFC_Vector3D	angle_vector;
+	float			turn;
+
+	Quaternion		myQuat; //uhh  Normally I'm just gonna wanna rotate my BY right axis soo. Make data->myQuat.normalVector = data->right
 
 }PlayerEntityData;
 
@@ -65,7 +88,16 @@ void player_data_free(Entity* self) {
 	PlayerEntityData* data;
 	data = (PlayerEntityData*)self->data; //cast the Void pointer specifically to a PlayerEntityData* pointer
 
-	//other cleanup goes here
+	self->mesh = data->mesh_original;
+	//slog("data->mesh_original filename: '%s' is: %p\nself->mesh filename: '%s' is: %p", data->mesh_original->filename, data->mesh_original, self->mesh->filename, self->mesh); //Jlog
+	data->mesh_original = NULL;
+	// hrm.  Yeah. Free the alternate meshes HERE, since they were my responsibility...
+		// AND THEN  SET MY MESH equal to my original one.   So that once I'm back in entity_free() -  I have THAT FILE be responsible for freeing that mesh.
+		// Since I'm error proofing, I COULD free it here.. and I won't fail nor crash buuut :P  idk. I wanna be consistent
+	if (data->mesh_flying_wing_up) {
+		//slog("data->mesh_flying_up filename: '%s' is: %pp", data->mesh_flying_wing_up->filename, data->mesh_flying_wing_up); //Jlog
+		gf3d_mesh_free(data->mesh_flying_wing_up);
+	}
 
 	//free the data once we're done with it
 	free(data);	//BECAUSEE   my Entity, self.  ONLY knows "data"  as a void pointer.  It does not know that it's a PlayerEntityData
@@ -77,9 +109,23 @@ Entity* player_get_the() {
 }
 
 
+// mein GOTT  it works.
+void player_animation(Entity* player) {
+	if ((!player) || (!player->data)) return;
+
+	PlayerEntityData* data;
+	data = (PlayerEntityData*)player->data; //cast the Void pointer specifically to a PlayerEntityData* pointer
+
+	if (_flying) {
+		player->mesh = data->mesh_flying_wing_up;
+	}
+	else {
+		player->mesh = data->mesh_original;
+	}
+
+}
+
 // I STRAIGHT UP COPIED THIS FROM 2D LMFAOO   get to work on changing it
-
-
 
 /*Entity* player_new_entity(GFC_Vector2D position, const char* defFile) //added def file const char *
 {
@@ -153,12 +199,14 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	//slog("Made it to the player_new_entity function"); //Jlog
 	Entity* self;
 	PlayerEntityData* data; //lmfao make sure this is a pointer
-	
 	if (thePlayer) {
 		gfc_vector3d_copy(thePlayer->position, gfc_vector4dxyz(position));
 		slog("The Player already exists");
 		return thePlayer;
 	}
+
+	// Since the player will almost always be the first entity made, configure the projectiles before it spawns.  (should.. DEFINITELY have architected this better but whatever)
+	//projectiles_initialize();
 	
 	self = entity_new();  //create the new entity [spot in our total Entity List]. Where-in its _inuse flag will be set.
 	//now, we have an empty section of memory to work with, to fill in all the data members of our Entity class
@@ -166,7 +214,15 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 		slog("failed to spawn a new player entity");
 		return NULL;
 	}
-	entity_configure_from_file(self, "defs/player.def");
+	SJson* json;
+	json = sj_load(defFile);
+	if (!json) {
+		slog("Could not load JSon from Player definition file");
+		return NULL;
+	}
+	//entity_configure_from_file(self, defFile); // Now that I'm implementing the player's projectile... my player.def has extra things that I need to extract from THIS funciton.
+	entity_configure(self, json);
+
 
 	//position override from the parameters:
 	if (position.w > 0) { //if position is a negative vector, don't override, just use the one from the def file
@@ -182,7 +238,18 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	self->doGenericUpdate = 0;
 	//self->update = player_update;
 	self->update = player_update;
+	self->draw = player_draw;
+
+
 	self->team = ETT_player;
+
+
+	GFC_Vector3D fd = gfc_vector3d(0, 1, 0); // initialize it to be facing toward the screen.	
+	// but ACTUALLY USE my rotation, as defined in my config file to set it.  (incase I change my mind:)
+	gfc_vector3d_rotate_about_z(&fd, self->rotation.z); // Because I could initialize my player to have either  0* or 180* rottaion ABOUT z.. IN my config file.
+	slog("My player forward vector is: x: %f, y:%f, z:%f", gfc_vector3d_to_slog(fd)); //J log
+
+	self->forward_direction = fd; // THIS value will be the one that changes every frame, so that my camera can access it
 
 	self->data_free = player_data_free;
 
@@ -192,8 +259,73 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	}
 	//now initialize all the player data I need to.
 
-	data->camera = camera_entity_spawn(self);
+
+	// ======== Sequence of Meshes ==========
+	const char* filename = NULL;
+	data->mesh_original = self->mesh;  // holy fuck I think it's because I implemented get it by filename . SPECIFICALLY BECAUSE I FREE THE TEST MONSTER'S MESH FIRST THING!! RAAHHH
+	
+	
+	filename = sj_object_get_string(json, "mesh_fly_up");
+	if (filename) { //if it has a mesh
+		data->mesh_flying_wing_up = gf3d_mesh_load_obj(filename);
+		if (!data->mesh_flying_wing_up) {
+			slog("Flying (UP) Mesh did not load for the player from obj file: %s", filename);
+		}
+	}
+	else {
+		slog("Filename could not be read for Flying (UP) Mesh");
+	}
+
+
+	// =============================
+
 	data->originalColor = self->color;
+	sj_object_get_float(json, "turn", &data->turn);	//How fast I should turn
+
+	
+	// ================= PLAYER ROTATION =========================
+
+	data->angle_vector = gfc_vector3d(0, 0, 0); // initialize the angle_vector to be 0.  Used for turning
+	
+	//self->quat = get_camera_quaternion_struct(data->camera); // I don't want to use the Camera's quaternion
+	GFC_Vector3D quat_norm = {0};
+	float angleToUse = 0;
+	sj_object_get_vector3d(json, "quaternion_normal", &quat_norm);
+	sj_object_get_float(json, "quaternion_angle", &angleToUse);
+	angleToUse *= GFC_DEGTORAD;
+	self->quat = jb_quaternion(quat_norm, angleToUse); // Try to initialize it as a Eular Right Vector
+	self->quatVec = jb_quaternion_vector(self->quat.normalVector, self->quat.angle);
+	quaternion_rotate(&self->quatVec, gfc_vector3d(0, 0, 1), 180 * GFC_DEGTORAD); // rotate me to face away from the camera
+	
+// ================================     Direction Initialization    ======================================================
+	// The DATA value: `forward_vector` will serve as the forward-facing direction in which they SPAWN!!!
+	// it is used as a reference point:  Something to reset back to every update frame, such that when we use quaternions (or even matrices, for that matter) to rotate, we MAP TO the place.
+		// as opposed to being stuck in an infinite rotation, even when no movement/camera panning is occurring
+	data->camera = camera_entity_spawn(self, "defs/camera_entity.def");
+
+	data->forward_vector = self->forward_direction;
+	slog("My player's forward vector has values:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->forward_vector));
+	data->up_vector = gfc_vector3d(0, 0, 1); //initialize it as global up to start with
+	// Right vector we can always re-calculate. Because forward is going to be moving a LOTT.
+	gfc_vector3d_cross_product(&data->right_vector, data->forward_vector, data->up_vector); //Right is F X U
+	slog("My player's right vector is:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->right_vector));
+
+	self->up_direction = data->up_vector;
+	self->right_direction = data->right_vector;
+
+	
+// =======================================  PROJECTILES
+	/*
+	sj_object_get_float(json, "projectile_cooldown", &data->projectileCooldown);
+	//slog("Player has a Projectile Cooldown set to %f", data->projectileCooldown);
+	slog("Creating the Players's projectile ENTITY now:");
+	//data->projectile = projectile_new_entity(self, "defs/projectile_straight.def");
+	data->projectile = projectile_new_entity(self, PT_Player_Spike);
+
+	data->_projectileFired = 1;
+	data->projectileCounter = 0;
+	*/
+// =====================
 
 	self->data = data;   //"data" is the type-associated version.
 	//Set my global variable. So others can find me with the player_get_the() function
@@ -202,6 +334,7 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	self->drawBounds = 1; //Testing bounds
 
 	//slog("Player done"); //Jlog
+	sj_free(json);
 	return self;
 }
 
@@ -350,42 +483,26 @@ void player_take_damage(Entity* self, int damage) {
 }
 
 
-void player_move_test(Entity *self) {
-	float move = 3;
-
-	//PLEASE keep in mind that movement should be in my update function... I'm just trying to test the camera rn
-	if (gfc_input_command_down("walkforward")) {
-		self->position.y -= move;
+GFC_Vector3D player_get_forward_vector(GFC_Vector3D* out) {
+	if (!thePlayer) {
+		slog("No player to return the forward vector of...");
+		return;
 	}
-	if (gfc_input_command_down("walkbackward")) { //wait no this checks out actually. I just happen to be LOOKING in the negative y direction.
-		//slog("BACK PRESSED");
-		self->position.y += move;
-	}
-	if (gfc_input_command_down("walkright")) {
-		//slog("RIGHT PRESSED");
-		self->position.x -= move;
-	}
-	if (gfc_input_command_down("walkleft")) {
-		//slog("LEFT PRESSED");
-		self->position.x += move;
-	}
-
-	if (gfc_input_command_down("jump")) {
-		//slog("FORWARD PRESSED");
-		self->position.z += move;
-	}
-	if (gfc_input_command_down("crouch")) {
-		//slog("FORWARD PRESSED");
-		self->position.z -= move;
-	}
-
-	//world Edge test is:    Start is MY position. End would be where I wanna go.
-
+	PlayerEntityData* data;
+	data = thePlayer->data;
+	out->x = thePlayer->forward_direction.x;
+	out->y = thePlayer->forward_direction.y;
+	out->z = thePlayer->forward_direction.z;
+	return thePlayer->forward_direction;
 }
 
 void player_think(Entity* self) {
 	if (!self) return;
-	self->acceleration_vector = gfc_vector3d(0,0,0);
+
+	PlayerEntityData* data;
+	data = self->data;
+
+	self->acceleration_vector = gfc_vector3d(0, 0, 0);
 	_moving = 0;
 	if (self->health <= 0) {
 		_dead = 1;
@@ -405,11 +522,11 @@ void player_think(Entity* self) {
 		self->acceleration_vector.y = 0;
 	}
 	if (gfc_input_command_down("walkright")) {
-		self->acceleration_vector.x = -self->acceleration;
+		self->acceleration_vector.x = self->acceleration;
 		_moving = 1;
 	}
 	else if (gfc_input_command_down("walkleft")) {
-		self->acceleration_vector.x = self->acceleration;
+		self->acceleration_vector.x = -self->acceleration;
 		_moving = 1;
 	}
 	else {
@@ -428,6 +545,54 @@ void player_think(Entity* self) {
 	else {
 		self->acceleration_vector.z = 0;
 	}
+
+
+	/*if (gfc_input_command_down("enter")) {
+		if(data) set_projectile_active(data->projectile, 1);
+	}*/
+
+
+
+
+	// =======================================	Rotate me
+	//data->angle_vector = gfc_vector3d(0, 0, 0);
+	gfc_angle_clamp_radians(&data->angle_vector.x);
+	gfc_angle_clamp_radians(&data->angle_vector.y);
+	gfc_angle_clamp_radians(&data->angle_vector.z);
+	//Lookies:
+	if (gfc_input_command_down("panleft")) {
+		//data->alpha += data->turn;
+
+		//When I pan left,  my ->right vector is going to rotate about my up.
+		data->angle_vector.z += data->turn;
+	}
+
+	else if (gfc_input_command_down("panright")) {
+		//data->alpha -= data->turn;
+		data->angle_vector.z -= data->turn;
+	}
+
+	if (gfc_input_command_down("rollLeft")) {
+		data->angle_vector.y -= data->turn;
+	}
+
+	else if (gfc_input_command_down("rollRight")) {
+		data->angle_vector.y += data->turn;
+	}
+
+	//I don't know why player's is reversed from camera, but fuck it, honestly...
+	if (gfc_input_command_down("panup")) {
+		data->angle_vector.x += data->turn;
+		//data->myQuat.angle += data->turn;
+	}
+	else if (gfc_input_command_down("pandown")) {
+		data->angle_vector.x -= data->turn;
+	}
+
+
+
+	// ============================================
+
 
 	//world Edge test is:    Start is MY position. End would be where I wanna go.
 	//---------------------------------------------------------------------------  COLLISION
@@ -457,9 +622,20 @@ void player_think(Entity* self) {
 	gfc_list_delete(others);
 	//slog("collision list deleted");
 
+
+
+	// ------------------------------------------ MOVES
+
+	/*if (gfc_input_command_down("special1")) {  //World Forward = +Y  Camera Forward is facing -Y
+		perform_move();  //WHAT THE-  ANIMATIONS!?
+		//slog("Player's acceleration vector now has values:\nx: %f, y: %f, z: %f", self->acceleration_vector.x, self->acceleration_vector.y, self->acceleration_vector.z);
+	}*/
+
+
+
 }
 void player_update(Entity* self) {
-	if (!self) return;
+	if ( !self || !self->data ) return;
 	float speed = 0;
 	PlayerEntityData* data;
 	data = self->data;
@@ -477,10 +653,41 @@ void player_update(Entity* self) {
 		slog("I'm negative");
 	}
 	
-	
-	gfc_vector3d_add(self->velocity, self->velocity, self->acceleration_vector);
+	// ================================  MOVEMENT ===============================================
+
+	// Remember,  my acceleration_vector is a DIRECTIONAL vector...  if I have a value in any direction that's not 0:
+		// .x = move along RIGHT vector
+		// .y = move along my FORWARD vector		BY that much.  So I do kinda want to retain the exact value of each dimension
+		// .z = move along my UP vect
+
+	GFC_Vector3D accel = gfc_vector3d(0, 0, 0);
+	// if I'm moving in the y,  set the direction to be forward instead
+	if (self->acceleration_vector.y) {
+		gfc_vector3d_add(accel, accel, self->forward_direction);
+		gfc_vector3d_normalize(&accel);
+		gfc_vector3d_scale(accel, accel, self->acceleration_vector.y);
+		//slog("My accel is:\nVEL x:%f, y:%f, z:%f", gfc_vector3d_to_slog(accel));
+		////if ( < 0) {
+		//	slog("Acceleration vector y value is: %f", );
+		////}
+	}
+	if (self->acceleration_vector.x) {
+		gfc_vector3d_add(accel, accel, self->right_direction);
+		gfc_vector3d_normalize(&accel);
+		gfc_vector3d_scale(accel, accel, self->acceleration_vector.x);
+	}
+	if (self->acceleration_vector.z) {
+		gfc_vector3d_add(accel, accel, self->up_direction);
+		gfc_vector3d_normalize(&accel);
+		gfc_vector3d_scale(accel, accel, self->acceleration_vector.z);
+	}
+	if(accel.x > 0 || accel.y > 0 || accel.z > 0) gfc_vector3d_normalize(&accel);
+
+// this takes care of increasing our speed.
+	gfc_vector3d_add(self->velocity, self->velocity, accel/*self->acceleration_vector*/);
 	//slog("Player's velocity vector now has values:\nx: %f, y: %f, z: %f", self->velocity.x, self->velocity.y, self->velocity.z); //Jlog
-	
+	//slog("accel:\nACC x:%f, y:%f, z:%f", gfc_vector3d_to_slog(accel));
+	//slog("self->velocity:\nVEL x:%f, y:%f, z:%f", gfc_vector3d_to_slog(self->velocity));
 	speed = gfc_vector3d_magnitude(self->velocity); //.. fuck. Yeah there's no way to avoid doing square root here
 	if (speed > self->maxSpeed) {
 		speed = self->maxSpeed;
@@ -494,18 +701,35 @@ void player_update(Entity* self) {
 		//slog("Slowing down");
 	}
 	//slog("Speed is: %f", speed);
-	gfc_vector3d_normalize(&self->velocity);
-	gfc_vector3d_scale(self->velocity, self->velocity, speed);
-
+	
 	//Ignore this If block.  I was just testing something:  There would be times where I could keep difting even when I wasn't moving. And it was because I allowed `speed` to drift into the negatives as I slowed down.
 	//if(!_moving && self->velocity.x && self->velocity.y && self->velocity.z){
 		//slog("My speed is: %f",speed);
 		//slog("(after scaling) velocity vector now has values:\nx: %f, y: %f, z: %f", self->velocity.x, self->velocity.y, self->velocity.z);	
 		//slog("Which is strange because my acceleration is:\nx: %f, y: %f, z: %f", self->acceleration_vector.x, self->acceleration_vector.y, self->acceleration_vector.z);
 	//}
+	
+	gfc_vector3d_normalize(&self->velocity);
+	gfc_vector3d_scale(self->velocity, self->velocity, speed);
+// But, even though I have speed, I want to go in the PROPER direction, as per my forward-facing direction.
+	//GFC_Vector3D velocity = {0};
+	//if (self->acceleration_vector.y) {
+	//	gfc_vector3d_add(velocity, velocity, self->forward_direction);
+	//	gfc_vector3d_normalize(&velocity);
+	//	gfc_vector3d_scale(velocity, velocity, self->acceleration_vector.y);
+	//	//slog("My velocity is:\nVEL x:%f, y:%f, z:%f", gfc_vector3d_to_slog(velocity));
+	//	////if ( < 0) {
+	//	//	slog("Acceleration vector y value is: %f", );
+	//	////}
+	//}
+	//if (self->acceleration_vector.x) gfc_vector3d_add(velocity, velocity, self->right_direction);
+	//if (self->acceleration_vector.z) gfc_vector3d_add(velocity, velocity, self->up_direction);
+	//gfc_vector3d_normalize(&velocity);
+//gfc_vector3d_scale(velocity, velocity, speed); // No longer scaling my entity's speed..  because that's stuck in Euler coordinates
 
 	// GRAVITY???
 	//self->velocity.z -= self->maxDownwardAccel; //holy fuck flight sim gravity does NOTTTTT WORK LIKE THISS
+
 
 	//and then I would do any and all collision checking that limits my position HERE
 	gfc_vector3d_add(self->position, self->position, self->velocity);
@@ -513,10 +737,99 @@ void player_update(Entity* self) {
 	// If I touch the floor I can gain some health back
 	if (entity_world_floor_collision(self, get_world(), NULL)) {
 		_dead = 0;
+		_flying = 0;
 		self->health += 20;
+	}
+	else {
+		_flying = 1;
 	}
 	
 
+
+	// =========================================  CAMERA PANNING ===============================================
+	
+	GFC_Vector4D delta;
+	GFC_Vector3D axis;
+	GFC_Vector4D newQuat = gfc_vector4d(0,0,0,1); // Make a new, default quaternion.
+	
+
+	// Z
+	axis = gfc_vector3d(0, 0, 1);
+	delta = jb_quaternion_vector(axis, data->angle_vector.z);
+	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL z axis
+	quaternion_normalize(&newQuat);
+
+	// Y
+	axis = gfc_vector3d(0, 1, 0);
+	delta = jb_quaternion_vector(axis, data->angle_vector.y);
+	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL y axis
+
+	// X
+	axis = gfc_vector3d(1, 0, 0);
+	delta = jb_quaternion_vector(axis, data->angle_vector.x);
+	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL x axis -- the locality I owe simply to the nature of quaternions
+
+
+// The rotation matrix mighttt?? work?  From what I remember, it's 90* off..
+	/*GFC_Matrix4 quatRotationMatrix = {0};
+	if (gfc_input_command_down("log")) {
+		slog("My Quaternion is: x:%f, y:%f, z:%f, w:%f", gfc_vector3d_to_slog(self->quatVec), self->quatVec.w);
+	}
+	gfc_matrix4_from_quaternion(&quatRotationMatrix, self->quatVec); // NOT using self->quatVec,  just because, to rotate the model,  I ...  hrm.  no I really should just fix this to be forward facing, but let's see if  forward being initalized differently changes anything
+	GFC_Vector4D resultMultiplication = { 0 };
+	gfc_matrix4_multiply_v(&resultMultiplication, quatRotationMatrix, gfc_vector4d(moveThisMuch.x, moveThisMuch.y, moveThisMuch.z, 0));
+	//why is it 90 degrees off .*/
+
+
+	// now that I have newQuat,  That should represent my World-space rotation every frame.
+	// Which means, if I rotate my forward vector  BY that quat, -- if I started looking in -y -- I should rotate properly.
+			// whereas.. if I started +y I think it would negate me..?
+
+	GFC_Vector3D newForward = {0};
+	gfc_vector3d_copy(newForward, (data->forward_vector));
+	if (gfc_input_command_down("log")) {
+		slog("My original forward_vec is:\nORG x:%f, y:%f, z:%f", gfc_vector3d_to_slog(newForward));
+	}
+	// YEAAAHHHHHHHHHHHHHH MFF  I'M GOOOOD    
+	// using newQuat keeps forward in the realm I declared.
+	// if I use self-quatVec to rotate Forward, naturally it will be off by 180*... meaininggg I can use both !!!
+		//essentially, I rotate data->forward_vector by self->quatVec to get my backwards lol.  I couldddd use it for camera !!! :D
+	jb_quaternion_rotate_point(newQuat, newForward, &newForward);
+	if (gfc_input_command_down("log")) {
+		//slog("My new vector is:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(gfc_vector4dxyz(resultMultiplication)));
+		slog("My new vector is:\nNEW x:%f, y:%f, z:%f", gfc_vector3d_to_slog(newForward));
+	}
+	gfc_vector3d_copy(self->forward_direction, newForward);
+	// This forward_vector stored in my player data will be fetched by the camera to follow right behind me
+	gfc_vector3d_normalize(&self->forward_direction);
+	
+	
+	GFC_Vector3D newUp = { 0 };
+	gfc_vector3d_copy(newUp, (data->up_vector));
+	if (gfc_input_command_down("log")) {
+		slog("My original up_vec is:\nORG U x:%f, y:%f, z:%f", gfc_vector3d_to_slog(newUp));
+	}
+	jb_quaternion_rotate_point(newQuat, newUp, &newUp);
+	if (gfc_input_command_down("log")) {
+
+		slog("My player's up vector is: \nU: x:%f, y:%f, z:%f", gfc_vector3d_to_slog(self->up_direction));
+	}
+	gfc_vector3d_copy(self->up_direction, newUp);
+	gfc_vector3d_normalize(&self->up_direction);
+	
+
+	gfc_vector3d_cross_product(&self->right_direction, self->forward_direction, self->up_direction); //Right is F X U
+	gfc_vector3d_normalize(&self->right_direction);
+
+	if (gfc_input_command_down("log")) {
+		slog("My player's right vector is: \nR: x:%f, y:%f, z:%f", gfc_vector3d_to_slog(self->right_direction));
+	}
+	
+	// Now update MY quaternion so that MY model's rotation is away from the camera.
+	quaternion_rotate(&newQuat, gfc_vector3d(0, 0, 1), 180 * GFC_DEGTORAD);
+	gfc_vector4d_copy(self->quatVec, newQuat);
+	// I want my agumon to rotate 180 degrees
+	
 	//player_display_health();
 
 	return;

@@ -161,13 +161,13 @@ World* world_load(const char* filename) {
 		
 		return NULL;
 	}
-	
+
 	const char* world_name = sj_object_get_string(json, "name");
 	if (world_name) {
 		gfc_line_cpy(world->name, world_name);  //Copy A into B  and make sure it's not longer than the length of a Line.
 		//slog("Name copied: World '%s'",world_name); //Jlog
 	}
-
+;
 	config = sj_object_get_value(json, "world");  //to ensure that the Json file I'm parsing IS the world object,, as I titled it in the terrain.def file
 	if (!config) {
 		slog("Failed to find 'world' object in the given def file. Not parsing");
@@ -178,7 +178,8 @@ World* world_load(const char* filename) {
 
 	//Now parse it :)
 	str = sj_object_get_string(config, "terrainMesh");
-	
+
+	slog("Loading the world terrain mesh");
 	world->terrain = gf3d_mesh_load_obj(str);
 	if (!world->terrain) {
 		slog("World terrain was NOT PROPERLY LOADED");
@@ -200,7 +201,7 @@ World* world_load(const char* filename) {
 	}
 	world->worldBounds = gfc_box_from_config(box);
 	if (__DEBUG) slog("The world `%s` has bounds x: %f, y: %f, z: %f, and width: %f, height: %f, depth: %f", world->name, world->worldBounds.x, world->worldBounds.y, world->worldBounds.z, world->worldBounds.w, world->worldBounds.h, world->worldBounds.d);
-
+	
 
 	world->lightColor = GFC_COLOR_WHITE;
 	
@@ -250,7 +251,6 @@ World* world_load(const char* filename) {
 		world->space = NULL;
 	}
 	*/
-
 	// ==================   ENTITY LIST
 	world->entity_list = gfc_list_new();
 	if (!world->entity_list) {
@@ -291,7 +291,7 @@ World* world_load(const char* filename) {
 		}
 		slog("World's entity list should be: %i long", gfc_list_get_count(world->entity_list));
 	}
-	
+	slog("World done..");
 	theWorld = world;
 	sj_free(json);  //Free the json once everything's loaded
 	return world;

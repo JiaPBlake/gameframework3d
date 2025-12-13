@@ -40,6 +40,20 @@ typedef struct
 
 }MeshUBO;
 
+// helloo Bloom-related light UBO
+typedef struct
+{
+    GFC_Matrix4     model;
+    GFC_Matrix4     view;
+    GFC_Matrix4     proj;
+    GFC_Vector4D    color;
+    GFC_Vector4D    camera;
+    //WHAAAT the fuck we're adding types to MeshUBO  :(((
+    GFC_Vector4D    lightPos;
+    GFC_Vector4D    lightColor;
+
+}FancyMeshUBO;
+
 typedef struct
 {
     GFC_Vector3D vertex;
@@ -68,7 +82,7 @@ typedef struct
     GFC_TextLine        filename;
     Uint32              _refCount;
     GFC_List           *primitives;
-    GFC_Box             bounds;
+    GFC_Box             bounds; // I.. shouldn't need this here, actually.. buuut whatevs :)
 }Mesh;
 
 /**
@@ -92,6 +106,14 @@ Mesh *gf3d_mesh_new();
  * @return NULL on error or Mesh data
  */
 Mesh *gf3d_mesh_load_obj(const char *filename);
+
+/**
+ * @brief Get the mesh by its file name if it exists in the mesh manager.
+ * @note: increases the reference count if the mesh already exists
+ * @param filename - the name of the mesh file that was loaded
+ * @return NULL on error or Mesh data
+ */
+Mesh* gf3d_mesh_get_by_filename(const char* filename);
 
 /**
  * @brief draw a mesh given the parameters

@@ -110,7 +110,7 @@ Entity* monster_spawn_test(GFC_Vector3D position, GFC_Color color) {
 
 	self->color = color;
 	self->position = position;
-	self->rotation.z = GFC_PI;
+	//self->rotation.z = GFC_PI;  lol idk why we did this.. Forward is OUT of the screen!
 	self->velocity.z = gfc_crandom();
 
 
@@ -259,15 +259,8 @@ void monster_configure(Entity* self, SJson* json) {
 			sj_object_get_float(json, "projectile_cooldown", &data->projectileCooldown);
 			//slog("The projectile monster with name '%s' has a Projectile Cooldown set to %f",self->name, data->projectileCooldown);
 			slog("Creating the Projectile monster's projectile ENTITY now:");
-			data->projectile = projectile_new_entity(self, "defs/projectile_straight.def");
-
-
-			//==============  TESTING ANGLES ======================
-			/*slog("The rotation vector is:  x: %f, y: %f, z: %f", self->rotation.x, self->rotation.y, self->rotation.z);
-			slog("The rotation degrees r:  x: %f, y: %f, z: %f",self->rotation.x*GFC_RADTODEG, self->rotation.y * GFC_RADTODEG, self->rotation.z * GFC_RADTODEG);
-			gfc_vector3d_angles(self->rotation, &anglesTest);
-			slog("The value of anglesTest: x: %f, y: %f, z: %f", anglesTest.x, anglesTest.y, anglesTest.z);
-			*/
+			//data->projectile = projectile_new_entity(self, "defs/projectile_straight.def");
+			data->projectile = projectile_new_entity(self, PT_Monster_Straight);
 
 			data->_projectileFired = 1;
 			data->projectileCounter = 0;
@@ -278,7 +271,8 @@ void monster_configure(Entity* self, SJson* json) {
 			data->monsterType = MT_Tracker;
 			sj_object_get_float(json, "projectile_cooldown", &data->projectileCooldown);
 
-			data->projectile = projectile_new_entity(self, "defs/projectile_tracking.def");
+			//data->projectile = projectile_new_entity(self, "defs/projectile_tracking.def");
+			data->projectile = projectile_new_entity(self, PT_Monster_Tracking);
 
 			data->_projectileFired = 0;
 			data->projectileCounter = 0;

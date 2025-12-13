@@ -3,14 +3,40 @@
 
 #include "entity.h"
 
+
+typedef enum {
+	PT_None = 0,
+	PT_Player_Spike = 1,
+	PT_Monster_Straight = 2,
+	PT_Monster_Tracking = 4,
+	PT_MAX = 7
+}ProjectileType; //dk if they should be bit flags tho
+
 /**
- * @brief: Create AND Configure a new projectile, with a reference to the Entity who fired it
- * @param: parent - pointer to the entity that is firing/creating this projectile
- * @param: filename - the definition file used to confgure this projectile (e.g. Monsters will have different projectiles than the Player)
+ * @brief: Configure the static refences for the 3 different types of projectiles in the game
  * @NOTE: Since Projectiles will nearly ALWAYS be fired from some other entity. This function should really only be used in another entity's file,
 	 thus the parameter passed should be the thing FIRING the projectile. not the projectile itself
 */
-Entity* projectile_new_entity(Entity* parent, const char* filename);
+void projectiles_initialize();
+
+/**
+ * @brief: Create a new projectile, with a reference to the Entity who fired it
+ *			- it will be configured by copying
+ * @param: parent - pointer to the entity that is firing/creating this projectile
+ * @param: projectileType - the flag corresponding to the ProjectileType flag: 1 = Spike; 2 = Straight; 4 = Tracking;
+ 
+ * @NOTE: Since Projectiles will nearly ALWAYS be fired from some other entity. This function should really only be used in another entity's file,
+	 thus the parameter passed should be the thing FIRING the projectile. not the projectile itself
+*/
+Entity* projectile_new_entity(Entity* parent, int projectileType);
+
+
+/**
+ * @brief: Free the projectile that was just fired (NOT the singleton references that hold the config data)
+ * @param: self - pointer to the you want to copy.
+ * @note: The type of the projectile is handled internally (within this function)
+*/
+void projectile_copy_free(Entity* self);
 
 /**
  * @brief: Set the destination of a projectile

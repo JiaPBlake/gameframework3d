@@ -76,6 +76,13 @@ int main(int argc,char *argv[])
     //Player:   I wanna test player
     //Entity *player;
 
+    // Radar Sprite
+    Sprite* radarbg;
+
+    //Sound ??
+    GFC_Sound* test_sound;
+    Mix_Music* music;
+
     //initializtion    
     parse_arguments(argc,argv);
     init_logger("gf3d.log",0);  //JNote: if you change that 0 -> 1, that means it will not delete the Log file anytime you run it new!
@@ -92,11 +99,17 @@ int main(int argc,char *argv[])
 
     //J add init:
     
+    //Note,  just like our entity manager,  there is a close() function only within the .c file which is called atExit() so dw about cleaning it up here in game.c
+    // Also calls SDL's Mix_Quit for you :D
+
+    // Check for:  # of channels,  # channelGroups, # maxMusic.
+    gfc_sound_init_config("config/audio.cfg");
+
     // **  When I start to work with Body's,  add body init BEFORE entity methinks..?  or-  hm. wait. YEAH! no, yes this is correct. Add Body before Ents
             // I mean--  really this depends on which structure tries to be configured first,, Ent's will be configured,  and in ent_configure, the pre-xistinbody will be set up with
         //yeahh and then when I clean it up too,  Ent's will go first, which will Free the ent's Body.  So if body_system_close() was incorrectly called BEFORE ent tries to do that, things will go wrong
 
-    body_system_init(200);  // oh shit.  I mean Space. lol same difference
+    //body_system_init(200);  // oh shit.  I mean Space. lol same difference
 
     entity_system_init(200);
     
@@ -131,12 +144,18 @@ int main(int argc,char *argv[])
     texture = gf3d_texture_load("models/sky/sky.png");
     slog("Skybox Mesh & Texture loaded");
 
-    world = world_load("defs/testLevel.def");
+    world = world_load("defs/terrain.def");
     //monster_spawn(testMonster2SpawnLoc, "defs/enemy_mover.def");
+
+
+    // Audio..?  mainly the BGM     wait lmao make this a Honkai Part 2 track
+    music = gfc_sound_load_music("audio/Mountkid_Dino.mp3");
+    Mix_PlayMusic(music, -1);
     slog("Beginning game loop");
     // main game loop    
     while(!_done)
     {
+        
         gfc_input_update();
         gf2d_mouse_update();
         gf2d_font_update();
@@ -145,15 +164,16 @@ int main(int argc,char *argv[])
         gfc_matrix4_rotate_z(dinoM, id, theta);
         //put ent think and ent update in here
         entity_system_think_all();
+        //space_update();
         entity_system_update_all();
 
-        //space_update();  //methinks
 
 
         //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
         //slog("Contact at a y value of: %f",contact.y);
         //camera updaes
-        gf3d_camera_update_view();
+        //gf3d_camera_update_view();
+        gf3d_camera_update_view_q(); //good lord PLEASE don't break
 
         // do NOT do ANYYY updates between render_start()  and render_end().
         gf3d_vgraphics_render_start();
@@ -181,6 +201,7 @@ int main(int argc,char *argv[])
     vkDeviceWaitIdle(gf3d_vgraphics_get_default_logical_device());    
     //cleanup
     slog("gf3d program end");
+    Mix_FreeMusic(music);
     gf3d_mesh_free(mesh);
     gf3d_texture_free(texture);
     entity_free(testMonster);

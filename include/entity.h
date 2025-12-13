@@ -9,6 +9,7 @@
 #include "gf3d_mesh.h"
 
 #include "world.h" //For the sake of collission:  get_floor_position()
+#include "physics.h" //QuatnerionNNN
 
 
 typedef enum {
@@ -46,6 +47,8 @@ typedef struct Entity_S {
 	GFC_Matrix4				matrix;			//may or may not end up using
 	GFC_Vector3D			position;   /**< Position of my Entity, based on the OBJECT data's 0,0,0 origin */
 	GFC_Vector3D			rotation;
+	Quaternion				quat;		//For quaternion rotation (Namely just for my Player entity and Camera entity)
+	GFC_Vector4D			quatVec;
 	GFC_Vector3D			scale;
 	
 	//	COLLISION:
@@ -65,8 +68,9 @@ typedef struct Entity_S {
 	//That being said further.. I have no idea how to extract the Center of an OBJ file bc I am SO UNFAMILIAR WITH BLENDER!! WOOPIEE!!
 
 	EntityTeamType			team;
-	CollisionFilterMask		mask;	 /**only collide when there's overlap*/
+	CollisionFilterMask		mask;				/**only collide when there's overlap*/
 	GFC_Box					bounds;
+	float					groundToleranceValue;	/**< To check to see if I should actually be teleported (stuck) to the ground or not*/
 
 	Uint16					drawShadow;  // ohhh boy..  Oct 23   a FLAG to draw it. Needs to be set in monster.spawn
 	Uint16					drawBounds;
@@ -75,6 +79,9 @@ typedef struct Entity_S {
 	Body				*body;
 	
 	//Physics related:
+	GFC_Vector3D		forward_direction;	/**< A constant reference value for the entity's SPAWNING forward-facing direction. Used as a way to reset the forward for calculations in the update function*/
+	GFC_Vector3D		right_direction;	/**< A constant reference value for the entity's SPAWNING forward-facing direction. Used as a way to reset the forward for calculations in the update function*/
+	GFC_Vector3D		up_direction;	/**< A constant reference value for the entity's SPAWNING forward-facing direction. Used as a way to reset the forward for calculations in the update function*/
 	float				maxSpeed;
 	float				minSpeed;
 	GFC_Vector3D		velocity;
@@ -83,7 +90,7 @@ typedef struct Entity_S {
 	float				acceleration;		/**< Constant acceleartion because I, for the life of me, cannot conceive working with an ACTUAL acceleration vector for any purpose that's not circular motion */
 	GFC_Vector3D		acceleration_vector; /**< In case I... FOR SOME REASON need this??? Or I can use each value as a container for something whacky*/
 
-	void				(*draw)(struct Entity_S *self);
+	void				(*draw)(struct Entity_S *self, GFC_Vector3D lightPos, GFC_Color lightColor);
 	void				(*think)(struct Entity_S *self);
 	void				(*update)(struct Entity_S *self);
 
@@ -196,7 +203,19 @@ void entity_system_update_all();
  * @brief: draw an entity
  * @param: ent - pointer to ent to draw
 */
-void entity_draw(Entity* ent);
+void entity_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor);
+
+/**
+ * @brief: draw an entity who uses Quaternions to rotate
+ * @param: ent - pointer to ent to draw
+*/
+void entity_draw_q(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor);
+
+/**
+ * @brief: draw the player, changing its mesh to achieve animation
+ * @param: ent - pointer to ent to draw
+*/
+void player_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor);
 
 /**
  * @brief: Draw all the entities in the system  (J note:  I want to have a _toBeDrawn flag, I think.. perhaps that would be nice?)

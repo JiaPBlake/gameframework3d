@@ -1,12 +1,14 @@
 {
 	"name": "player",
 	"mesh": "models/dino/dino.obj",
+	"mesh_fly_up": "models/dino/dino_wing_up.obj",
 	"texture": "models/dino/dino.png",
 	"origin": [ 0, 0, -5 ],
 	"boundingBox": {
 		"m": [ -7, -4.5, -6.8 ],
 		"s": [ 14, 8.5, 10.5 ]
 	},
+	"groundCollisionTolerance": 1,
 	"color": [ 47, 10, 107, 255 ],
 	"mask": [
 		"Player",
@@ -14,15 +16,21 @@
 	],
 
 	"spawn_position": [ 0, 0, 10 ],
-	"spawn_rotation": [ 0, 0, 0 ],
+	"spawn_rotation": [ 0, 0, 180 ],
+	"#COMMENT": "The player does not use Euler rotations. It uses quaternions:",
+	"quaternion_normal": [0, 0, 0],
+	"quaternion_angle": 0,
 	"spawn_scale": [ 1, 1, 1 ],
+	"turn": 0.01,
 
 	"health": 1000,
 	"max_speed": 3,
-	"velocity": [ 1, 1, 0 ],
+	"velocity": [ 0, 0, 0 ],
 	"max_downward_acceleration": 0.25,
 	"acceleration factor": 10,
 	"acceleration": 0.5,
-	"acceleration_vector": [ 0, 0, 0 ]
+	"acceleration_vector": [ 0, 0, 0 ],
+
+	"projectile_cooldown": 30
 
 }

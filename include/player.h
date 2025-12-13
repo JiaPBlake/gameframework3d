@@ -24,6 +24,14 @@ Entity* player_new_entity_test();
 Entity* player_get_the();
 
 /*
+ * @brief get the player's current forward-facing direction
+ * @param: out - optional pointer to an output vector
+ * @return NULL on error,  or the forward 3D vector
+*/
+
+GFC_Vector3D player_get_forward_vector(GFC_Vector3D *out);
+
+/*
  * @brief return the points of the type provided that the player currently has
  * @param type - the ETT type of points to retrieve
  * @return the number of points the player has.  -1 if something went wrong
@@ -68,7 +76,11 @@ void player_set_camera_ent(Entity* self, Entity* cam);
 */
 void player_data_free(Entity* self);
 
-
+/**
+ * @brief Set the mesh of the player entity based on the state of the player (all handled interally, through the use of player flag)
+ * @param player, pointer to the player
+*/
+void player_animation(Entity* player);
 
 //Inventory testing
 void player_show_inven(Entity* self);

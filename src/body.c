@@ -30,7 +30,7 @@ Body* body_new(void* entParent) {
 				body_system.body_list[i]._inuse = 1;
 				//Let's try to set up the relationship between Bodies and Entities:
 				if (entParent != NULL) {
-					body_system.body_list[i].data = (Entity*)entParent; //NO IDEA if this type casting is going to work lmfao.  //JBody
+					body_system.body_list[i].ent = (Entity*)entParent; //NO IDEA if this type casting is going to work lmfao.  //JBody
 				} // it's possible that I should go about this by making the BodyData structure,  and having the data's only data member be the Entity..?
 
 
@@ -174,13 +174,10 @@ int body_test_body(Body *a, Body *b) {
 	if (result) {
 		slog("BOXES COLLIDING");
 		// if so, call the callback on A AND B   so they both know.
-		//a->onCollide(a->ent,b);
-		//monster_damage_player(Entity * self, Entity * collidedEnt);
-		//ent->update(ent)
-
-
-		
-		//if so, return 1
+		a->onCollide((Entity*)a->ent, (Entity*)b->ent);
+		b->onCollide((Entity*)b->ent, (Entity*)a->ent);
+		a->_stopped = 1;
+		b->_stopped = 1;
 		return 1;
 	}
 

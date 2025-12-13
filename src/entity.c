@@ -3,7 +3,8 @@
 #include "gfc_config.h"
 
 #include "entity.h"
-#include "world.h"
+//#include "world.h"
+#include "player.h" // this SHOULD be fine... :grimmace:
 
 extern int __DEBUG;
 
@@ -39,7 +40,6 @@ Entity* entity_new() {
 				//Newly added Week 6 - Oct 9
 				entity_system.entity_list[i].doGenericThink = 0; //The Think I added myself
 				entity_system.entity_list[i].doGenericUpdate = 0;
-				//Draw function that is not yet implemented as of Week 8 -- Oct 23, but.. might as well assign it now
 				entity_system.entity_list[i].draw = entity_draw;
 				entity_system.entity_list[i].drawBounds = 0;
 
@@ -57,11 +57,18 @@ void entity_free(Entity* ent) {
 	//PLEASE be sure to comment out these slog statements once I start making a bunch of projectiles,, LOL
 	if (ent->name) slog("Entity with name: '%s' is about to be freed", ent->name); 
 	if (ent->data_free) ent->data_free(ent);  //IF I have a free function (for my internal data).
-
+	slog("Checkpoint 7");
 	//Free the MESH
 	if (ent->mesh) {
+		slog("Checkpoint 8");
+		if (gfc_line_cmp(ent->name, "player") == 0) slog("Pointer address of mesh with filename: '%s' is: %p",ent->mesh->filename, ent->mesh);
 		gf3d_mesh_free(ent->mesh);
+		slog("Checkpoint 9");
 	}
+	else {
+		slog("Entity %s DID NOT HAVE a mesh to free", ent->name);
+	}
+	slog("Checkpoint 10");
 	//Free the Texture
 	if (ent->texture) {
 		gf3d_texture_free(ent->texture);
@@ -164,8 +171,10 @@ void entity_configure(Entity* self, SJson* json) {
 	sj_object_get_int(json, "damage", &self->damage);
 
 	const char* filename = NULL;
+	slog("Trying to grab mesh for entity: %s",self->name);
 	filename = sj_object_get_string(json, "mesh");
 	if (filename) { //if it has a mesh
+		slog("Mesh filename is: %s", filename);
 		self->mesh = gf3d_mesh_load_obj(filename);
 		if (!self->mesh) { slog("Mesh did not load for Entity %s from obj file: %s", self->name, filename); }
 	
@@ -175,6 +184,8 @@ void entity_configure(Entity* self, SJson* json) {
 		sj_object_get_vector3d(json, "origin", &vec);
 		self->center = vec;		//Where the origin is like..   .. :|  honestly, I'm not sure yet. Because I haven't worked with Blender much at all.
 		if (__DEBUG) slog("Origin:\t x: %f, y: %f, z: %f", vec.x, vec.y, vec.z);
+
+		sj_object_get_float(json, "groundCollisionTolerance", &self->groundToleranceValue);
 
 		//By god, there's a gfc_box_from_config function.
 		config = sj_object_get_value(json, "boundingBox");  //to ensure that the Json file I'm parsing IS the world object,, as I titled it in the terrain.def file
@@ -252,7 +263,7 @@ void entity_configure(Entity* self, SJson* json) {
 	gfc_vector3d_normalize(&self->velocity);
 
 	sj_object_get_vector3d(json, "acceleration_vector", &vec);
-	self->velocity = vec;
+	self->acceleration_vector = vec;
 	gfc_vector3d_normalize(&self->acceleration_vector);
 	//slog("Entity with name '%s', has acceleration vector: x: %f, y: %f, z: %f", self->name, vec.x, vec.y, vec.z); //Jlog
 
@@ -268,7 +279,7 @@ void entity_configure_from_file(Entity* self, const char* filename) {
 	json = sj_load(filename);
 	if (!json) return;
 	entity_configure(self, json);
-	// ... :|  why is sj_free breaking my code
+	// ... :|  why is sj_free breaking my code -- Because I tried to free the BOUNDS sub-json object!!  And that remoeved data from this original json, which screwed up the free()ing process
 	sj_free(json);
 }
 
@@ -424,19 +435,23 @@ GFC_Vector3D entity_get_floor_position() {
 	//which means entity now needs to know what World is.
 Uint8 entity_world_floor_collision(Entity* ent, World* world, GFC_Vector3D* contactPoint)
 {
-	GFC_Vector3D up, down;  //Yup, 
+	GFC_Vector3D up, down = {0};
+	float pointUnderMe = 0;
+	//GFC_Vector3D delta = {0};
 	GFC_Vector3D contact;
-	up = gfc_vector3d(ent->position.x, ent->position.y, (ent->bounds.d + ent->bounds.z));
+	up = gfc_vector3d(ent->position.x, ent->position.y, (ent->position.z + ent->bounds.d + ent->bounds.z));
 	if (contactPoint != NULL) {
 		contact = *contactPoint;
 	}
-
-	//up = gfc_vector3d( ent->bounds.x );
-	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, ent->bounds.z));
+	pointUnderMe = ent->bounds.z - ent->groundToleranceValue;
+	gfc_vector3d_add(down, ent->position, gfc_vector3d(0,0, pointUnderMe));
+	//gfc_vector3d_add(down, ent->position, gfc_vector3d(0, 0, ent->bounds.z * 2));
+	
 	//  :|  on my life this shit is NOT tracking the world .  it's bc it's using the BLENDER Model's translation:  @z = 0.05
+		// Note to self.. don't.. change the position of the world through it's MVP :/
+
 	if (world_edge_test(world, up, down, &contact)) {
 		//So, the world edge test always returns a z coordinate of 0.05  'cause that's just how my World was built.  Now I need to DO something with it :D
-
 		ent->position.z = contact.z - ent->bounds.z; //I will just set the entity's position in this very function.
 		return 1;
 	}
@@ -636,6 +651,55 @@ void entity_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
 
 }
 
+void entity_draw_q(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
+	GFC_Matrix4 modelMat;
+	//GFC_Vector3D startingCorner;
+	//GFC_Vector3D endOfEdge;
+	//GFC_Edge3D xEdge;
+	if (!ent) return;
+
+	gfc_matrix4_from_vectors_q(
+		modelMat,
+		ent->position,
+		ent->quatVec,
+		ent->scale
+	);
+	gf3d_mesh_draw(
+		ent->mesh,
+		modelMat,
+		ent->color,
+		ent->texture,
+		lightPos,
+		lightColor); //The light position and light color will need to be provided in the draw_ALL call
+
+
+}
+
+
+void player_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
+	GFC_Matrix4 modelMat;
+	if (!ent) return;
+
+	// The player rotates using Quaternions
+	gfc_matrix4_from_vectors_q(
+		modelMat,
+		ent->position,
+		ent->quatVec,
+		ent->scale
+	);
+	
+	player_animation(ent); //which SETS its mesh.   Ah! and then I can also handle attack animations in this function! Like using the open-mouth frame for breath attacks
+
+	gf3d_mesh_draw(
+		ent->mesh,
+		modelMat,
+		ent->color,
+		ent->texture,
+		lightPos,
+		lightColor); //The light position and light color will need to be provided in the draw_ALL call
+}
+
+
 /**
  * @brief: Draw all the entities in the system  (J note:  I want to have a _toBeDrawn flag, I think.. perhaps that would be nice?)
 */
@@ -644,7 +708,7 @@ void entity_system_draw_all(GFC_Vector3D lightPos, GFC_Color lightColor) {
 	if (entity_system.entity_list) {
 		for (i = 0; i < entity_system.entity_max; i++) {
 			if (entity_system.entity_list[i]._inuse) {
-				entity_draw(&entity_system.entity_list[i], lightPos, lightColor);
+				entity_system.entity_list[i].draw(&entity_system.entity_list[i], lightPos, lightColor);
 			}
 		}
 	}

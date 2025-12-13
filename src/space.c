@@ -114,8 +114,6 @@ void space_step(Space* space){
 
 		}
 
-		
-
 	}
 
 }

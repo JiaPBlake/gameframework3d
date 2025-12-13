@@ -12,7 +12,7 @@ typedef struct {
 	Mesh				*terrain;
 	Texture				*texture;
 	GFC_Vector3D		position;
-	GFC_Box				worldBounds; /**< Bounds of the world. */
+	GFC_Box				worldBounds;			/**< Bounds of the world. */
 
 	GFC_Color			lightColor;
 	GFC_Vector3D		lightPos;

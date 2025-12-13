@@ -8,7 +8,7 @@
 #include "gfc_primitives.h"
 
 
-//#include "entity.h"
+//#include "entity.h" // only including it in the C file. It will be a void pointer here
 
 
 //Makes more sense to have it in here, as opposed to in space.   e.g. If you don't have an appropriate layer, you wouldn't even TEST for overlap
@@ -16,12 +16,12 @@
 typedef struct Body_S {
 	GFC_TextLine			name;
 	Uint8					_inuse;  //Because I AM making a management system for Bodies
-	//Entity					*ent;	 /**<Refernce to the Entity this Body belongs to*/  //consider getting rid of position and velocity here, and just always using the ent's
+	void					*ent;	 /**<Refernce to the Entity this Body belongs to*/  //consider getting rid of position and velocity here, and just always using the ent's
 	//oh good god. this causes a circular dependency .  nvm. Just gonna have to keep updating position and whatnot when I test it FROM entity.. or,, where ever
 	
 	// by the gods.  we're gonna use a void pointer
 	void					*data;
-	void					(*onCollide)(struct Entity* self, struct Entity* other/*, void* data*/);
+	void					(*onCollide)(void* self, void* other/*, void* data*/);
 	// Where each thing will most likely have its own Collision function for its own purposes
 
 	GFC_Vector3D			position;

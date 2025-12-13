@@ -3,6 +3,8 @@
 
 #include "gfc_matrix.h"
 
+#include "physics.h"
+
 typedef struct
 {
     GFC_Matrix4     cameraMat;          //final matrix to become the view matrix
@@ -10,6 +12,7 @@ typedef struct
     GFC_Vector3D    scale;              //for building camera matrix
     GFC_Vector3D    position;           //for building camera matrix
     GFC_Vector3D    rotation;           //pitch, roll, yaw for building camera matrix
+    GFC_Vector4D    qRotation;      // Rotation stored as a quaternion
     float           moveStep;           //when using gf3d_camera_controls_update, this is how much the camera will move per frame
     float           rotateStep;         //when using gf3d_camera_controls_update, this is how much the camera will move per frame
     int             autoPan;            //if true, the amount gf3d_camera_controls_update will pan the camera around
@@ -26,6 +29,11 @@ typedef struct
  * @note: Do not use if you are tailoring the camera matrix by hand
  */
 void gf3d_camera_update_view();
+
+/**
+ * @brief calculate the view matrix, but this time use a Quaternion :D
+ */
+void gf3d_camera_update_view_q();
 
 /**
  * @brief get the current camera view
@@ -220,6 +228,12 @@ void gf3d_camera_set_scale(GFC_Vector3D scale);
  * @param rotation the new rotation for the camera (pitch[x], roll[y], yaw[z])
  */
 void gf3d_camera_set_rotation(GFC_Vector3D rotation);
+
+/**  JFunction
+ * @brief Set the Camera's rotation Quaternion
+ * @param quaternion - the new rotation for the camera (4D "vector" quaternion)
+ */
+void gf3d_camera_set_rotation_q(GFC_Vector4D quaternion);
 
 /**
  * @brief get the rotation angles of the camera that can be used with gfc_vector3d_angle_vectors()

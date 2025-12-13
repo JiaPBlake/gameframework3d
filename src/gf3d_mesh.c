@@ -198,7 +198,6 @@ void gf3d_mesh_primitive_free(MeshPrimitive* prim) {
 
     //clean the objData
     gf3d_obj_free(prim->objData);
-
     // Clean the Vulkan data:
     // 
     // vertexBuffer
@@ -350,15 +349,20 @@ Mesh* gf3d_mesh_new() {
 
 //  When I new()  I free()
 void gf3d_mesh_free(Mesh* mesh) {
-    if (!mesh)return;
+    if (!mesh) return;
 
     int i, c;
     MeshPrimitive *prim;
 
+    mesh->_refCount--;
+    slog("The refcount has been drecreased. it is now: %i", mesh->_refCount); //Jlog
+    if (mesh->_refCount > 0) {
+        return; // don't free it yet if I still have references to it
+    }
+
     //Clean the Mesh's  primitive
     if (mesh->primitives) {
         c = gfc_list_count(mesh->primitives);
-
         for (i = 0; i < c; i++) {
             prim = gfc_list_get_nth(mesh->primitives, i);
             gf3d_mesh_primitive_free(prim);
@@ -367,15 +371,25 @@ void gf3d_mesh_free(Mesh* mesh) {
         gfc_list_delete(mesh->primitives);
     }
 
-    mesh->_refCount--;
     if (mesh->_refCount <= 0) gf3d_mesh_delete(mesh);
 }
 
 // and then he makes the mesh search by filename
-Mesh* gf3d_mesh_get_by_filename() {
+Mesh* gf3d_mesh_get_by_filename(const char* filename) {
     int i;
     for (i = 0; i < mesh_manager.mesh_count; i++) {
-        if (mesh_manager.mesh_list[i]._refCount) continue; // if someone is already using this memory address
+        // if it does NOT have a refCount,  a.k.a refCount == 0, skip.  It doesn't exist, so we shouldn't return it, we should create it!
+        if (!mesh_manager.mesh_list[i]._refCount) continue;
+
+        // if the filename matches this iteration, then increase the refCount and return it
+        if (gfc_line_cmp(mesh_manager.mesh_list[i].filename, filename) == 0) {
+            if(__DEBUG) slog("Strings match");
+            mesh_manager.mesh_list[i]._refCount++;
+            return &mesh_manager.mesh_list[i];
+        }
+        /*else {
+            slog("String did not match");
+        }*/
     }
     return NULL;
 }
@@ -392,23 +406,21 @@ Mesh* gf3d_mesh_load_obj(const char* filename) {
     if (!filename) return NULL;
 
     // I need to actually properly make the get_by_filename function,  idk WHY I just copied mesh_new into it,,,
-    /*mesh = gf3d_mesh_get_by_filename(filename);
+    // I believe this is now properly implemented (after freaking out for 30 minutes in class over why the pointers were crashing upon being freed. it's because EVERYONE uses notAgu !
+    mesh = gf3d_mesh_get_by_filename(filename);
     if (mesh) { 
-        // J note:  double check this
-        mesh->_refCount++;
+        slog("Mesh gotten by filename");
         return mesh;
-    }*/
-
+    }
 
     //Otherwise:
-
     obj = gf3d_obj_load_from_file(filename);
     if (!obj) {
         //maybe check forother file formatsrn 
         slog("failed to parse obj file %s",filename);        // ADD MORE SLOG STATEMENTS
         return NULL;
     }
-    mesh = gf3d_mesh_new();
+    mesh = gf3d_mesh_new(); // _refCount set equal to 1 here.
     if (!mesh) {
 
         // PLEEK !! THERE'S NO OBJECT FREE FUNCTION
