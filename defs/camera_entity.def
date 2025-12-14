@@ -1,5 +1,5 @@
 {
-	"turn":0.01,
-	"followDistance":20,
-	"followHeight":3
+	"turn":0.05,
+	"followDistance":25,
+	"followHeight":5
 }

@@ -11,9 +11,22 @@
 #include "spawn.h" //Also includes entity
 #include "world.h"
 
+// please I swear to GOD do not create some weird circular dependency :((
+#include "projectile.h" // Both to spawn the player's projectile, and ALSO! To configure the projectiles before any other entity needs the
+#include "obstacles.h"
+
+
+
+
 extern int __DEBUG;
 static World* theWorld;
 
+
+extern UI_Element* radar;
+static float radar_range = 0;
+
+static UI_Element* blip_element;
+static int radar_blip_frame = 1;
 
 void world_free(World* world) {
 	if (!world) return;
@@ -41,6 +54,16 @@ void world_free(World* world) {
 	if (world->entity_list) {
 		slog("Freeing the world's entity list");
 		gfc_list_delete(world->entity_list);
+	}
+
+	if (world->obstacle_list) {
+		slog("Freeing the world's obstacle list");
+		gfc_list_delete(world->obstacle_list);
+	}
+
+	if(world->radar_list) {
+		slog("Freeing the world's radar list");
+		gfc_list_delete(world->radar_list);
 	}
 
 	//BY the gods. PLEASE.    ok. Entities will try to clean up their bodies. So clean ENTS FIRST  so that space doesn't fuck with ent
@@ -96,7 +119,7 @@ Uint8 world_edge_test(World* world, GFC_Vector3D start, GFC_Vector3D end, GFC_Ve
 		result = gf3d_obj_edge_test(prim->objData, identity_offset, e, contact);
 		if (result == 1) {
 			//slog("My edge is\n1st vector: x: %f,  y: %f,  z: %f\n2nd vector: x: %f,  y: %f,  z: %f", e.a.x, e.a.y, e.a.z, e.b.x, e.b.y, e.b.z);
-			slog("Colliding. At a contact point with x: %f,  y: %f,  z: %f", contact->x, contact->y, contact->z);  //JLog
+			//slog("Colliding. At a contact point with x: %f,  y: %f,  z: %f", contact->x, contact->y, contact->z);  //JLog
 			return result;
 		}
 		
@@ -126,6 +149,15 @@ Uint8 world_edge_test(World* world, GFC_Vector3D start, GFC_Vector3D end, GFC_Ve
 	}
 
 	return 0; //this is just so that the compiler doesn't yell at me while I test my skybox
+}
+
+
+void world_setup_radar() {
+	radar = entity_get_radar(&radar_range);
+	slog("Radar is set in the World too. It's range is: %f", radar_range);
+	blip_element = window_retrieve_element_by_name("Blip", NULL, "Flight UI");
+	if(blip_element) slog("Blip png found. Sprite size is: x: %f", blip_element->ui.image.sprite_size.x);
+	else { slog("fuck."); }
 }
 
 
@@ -216,6 +248,58 @@ World* world_load(const char* filename) {
 	// =============
 	// Configuring Objects and whatnot
 
+	/*slog("Initializing my Obstacles");
+	obstacles_initialize();
+
+	//For obstacle list:
+	int obstCount;
+	SJson* obstList, * obsty;
+	const char* obst_name = NULL;
+	Entity* obst = NULL;
+	GFC_Vector4D tempobst = {0};
+	GFC_Vector4D default_pos_obst = { 0 };
+
+	world->obstacle_list = gfc_list_new();
+	if (!world->obstacle_list) {
+		slog("Object List could not be allocated for the World");
+	}
+	else {
+		obstList = sj_object_get_value(config, "obstacle_List"); //This is now a list/array of N objects
+		obstCount = sj_array_get_count(obstList);
+		slog("The number of obstacles that belong to this World's list is: %i", obstCount);	//Jlog
+
+		for (i = 0; i < obstCount; i++) {	//Use this list to Spawn the obstacles as they are read.
+			obsty = sj_array_get_nth(obstList, i); //obsty is now the JSon object that contains all the info about the onstacle.
+			//	That being said !!  The only info my WORLD needs to know about it   is it's name/type
+//SO THAT:  I can call  spawn_entity("player", default_pos_obst); :   meaning I want a type and its position OVERRIDE  if there is one..
+			if (obsty) {
+				obst_name = sj_object_get_string(obsty, "type");    //Get the type of the obstacle/JSon object
+				sj_object_get_vector4d(obsty, "position", &tempobst); //if the position argument does not exist, it doesn't change the values of default_pos at all
+				default_pos_obst.x = tempobst.x;
+				default_pos_obst.y = tempobst.y;
+				default_pos_obst.z = tempobst.z;
+				default_pos_obst.w = tempobst.w;
+				//Spawn the obstacle using its name in the Spawn list & its position in the World def file
+
+
+				//hmmmm  maybe I SHOULD make a list.  bit a List of 3D vectors.  so that I can also save the value AT that tile.  So I can make
+					//5 = Dragon spawn points.   6  = item spawn points.    7 =  Cave spawn points.  8 = NPCs. Saving those values as the 3d vector's .z value
+
+				//Spawn in the entity.  THIS adds them into the Entity Manager
+				obst = spawn_entity(obst_name, default_pos_obst);
+				if (obst) {
+					//slog("Spawning and appending entity %s to the list. With position x at: %f", ent->name,default_pos_obst.x); //Jlog
+					gfc_list_append(world->obstacle_list, obst); //yeah,  I nearly appended just the names, but I suppose it's easier to appent the Entity object itself
+				}
+				else { slog("ohhhh we didn't spawn the obstacle... Name retrieved by the SJon object is: %s", obst_name); }
+			}
+
+			//else { slog("Enty index #%i not found. Not spawning", i); }
+		}
+		slog("World's obstacle list should be: %i long", gfc_list_get_count(world->obstacle_list));
+	}
+	*/
+
 	/*
 	space = space_new();
 	
@@ -252,6 +336,9 @@ World* world_load(const char* filename) {
 	}
 	*/
 	// ==================   ENTITY LIST
+	//slog("Initializing my Projectiles");
+	//projectiles_initialize();
+
 	world->entity_list = gfc_list_new();
 	if (!world->entity_list) {
 		slog("Entity List could not be allocated for the World");
@@ -291,6 +378,11 @@ World* world_load(const char* filename) {
 		}
 		slog("World's entity list should be: %i long", gfc_list_get_count(world->entity_list));
 	}
+	
+	// creating the list here. Entity will be the one to append things to it tho
+	//world->radar_list = gfc_list_new();
+	world->radar_list_count = 0; //initialize the count to be 0
+	
 	slog("World done..");
 	theWorld = world;
 	sj_free(json);  //Free the json once everything's loaded
@@ -307,7 +399,7 @@ void set_world(World *worldToSet) {
 }
 
 
-void world_draw(World* world) {
+void world_draw(World* world, GFC_Vector3D lightPos, GFC_Color lightColor) {
 	GFC_Matrix4 modelMat;
 	//GFC_Vector3D translation = gfc_vector3d(0,0,-5);
 	if (!world) return;
@@ -327,5 +419,79 @@ void world_draw(World* world) {
 	gf3d_mesh_draw(world->terrain, modelMat, GFC_COLOR_WHITE, world->texture, world->lightPos, world->lightColor);
 
 	//Draw all entities here
+	int i, c;
+	Entity* ent = { 0 };
+	if (world->entity_list) {
+		c = gfc_list_count(world->entity_list);
+		for (i = 0; i < c; i++) {
+			ent = gfc_list_get_nth(world->entity_list, i);
+			if (ent->_inuse) {
+				ent->draw(ent, lightPos, lightColor);
+			}
+		}
+	}
+
+	if (world->obstacle_list) {
+		c = gfc_list_count(world->obstacle_list);
+		for (i = 0; i < c; i++) {
+			ent = gfc_list_get_nth(world->obstacle_list, i);
+			if (!ent->_inuse) continue;
+			if (ent->_inuse) {
+				ent->draw(ent, lightPos, lightColor);
+			}
+		}
+	}
 
 }
+
+
+// using a list of positions:			 :|  ohhhhh fudge offff bruh.  I KNEW this would be an issue :|||  gfc lists take pointers to things,  but I'm not storing those damn vectors anywhere... once that entity_rader_update function is done, MY ENTIRE LIST becomes garbage data
+void sprite_draw_enemies_on_radar() {
+	int i, c;
+	GFC_Vector3D position = { 0 }; // It's 3D because the 3rd value will be used as the frame
+	GFC_Vector2D screenPos;
+	int frame = 0;
+	if (!blip_element) return;
+
+	World* world = get_world();
+	c = world->radar_list_count;
+	if (c > 0) {
+		//slog("The number of positions in the Radar list is: %i",c);
+		for (i = 0; i < c; i++) {
+			position = world->radar_list[i];
+			screenPos = gfc_vector3dxy(position);
+			UI_Image* image = &(blip_element->ui.image);
+
+			// Cycle through the frames. There are 3 of them, so I can only ever take the values of 0, 1, and 2
+			image->frame = image->frame + radar_blip_frame;
+
+			if (image->frame < 0) {  //if my frame is -1,  increment it
+				radar_blip_frame = 1;
+				image->frame = 0;
+			}
+			else if (image->frame > 2) { //otherwise,  if I've gotten up to 3, decrement me.
+				radar_blip_frame = -1;
+				image->frame = 2;
+			}
+
+			//slog("Screen Position to use is:\n x:%f, y:%f.  FRAME: %i. BLIP_FRAME: %i",screenPos.x, screenPos.y, image->frame, radar_blip_frame);
+			//idk why the fuck center isn't working :|
+			gf2d_sprite_draw(
+				image->sprite,
+				screenPos,
+				NULL,			//scale
+				NULL,		//center which is a 2D vector
+				NULL,	//rotation
+				NULL,		//flip
+				NULL,		//colorShift
+				NULL,		//clip -- if you want to crop the image
+				image->frame);
+			
+			
+		}
+	}
+
+}
+
+
+/*  EOF  */

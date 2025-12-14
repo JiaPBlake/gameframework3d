@@ -1,0 +1,48 @@
+{
+  "window_name": "Content_Editor",
+  "window_sprite": "images/ui/content_editor/ContentEditor_Sprite.png",
+  "window_sprite_size": [ 1280, 720 ],
+  "window_bounds": [ 0, 0, 1280, 720 ],
+  "window_position": [ 0, 0 ],
+  "labels": [
+    {
+      "name": "Position_label",
+      "text": "Position",
+      "tag": "dialogue",
+      "font_size": 3,
+      "color": [ 255, 20, 20, 255 ],
+      "position": [ 400, 100 ],
+      "invisible":0
+    },
+    {
+      "name": "Rotation_label",
+      "text": "Rotation",
+      "tag": "dialogue",
+      "font_size": 3,
+      "color": [ 255, 20, 20, 255 ],
+      "position": [ 400, 100 ],
+      "invisible":0
+    },
+    {
+      "name": "Scale_label",
+      "text": "Scale",
+      "tag": "dialogue",
+      "font_size": 3,
+      "color": [ 255, 20, 20, 255 ],
+      "position": [ 400, 100 ],
+      "invisible":0
+    }
+  ],
+  "buttons": [
+    {
+      "name":"Start Button",
+      "sprite": "images/ui/start_button.png",
+      "button_position": [ 600, 470 ],
+      "sprite_size": [ 330, 166 ],
+      "bounds": [ -165, -83, 330, 166 ],
+      "action": "startGame"
+    }
+
+  ]
+
+}

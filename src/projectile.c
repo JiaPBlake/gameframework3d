@@ -153,7 +153,7 @@ void projectiles_initialize() {
 	}
 	
 	else{
-		slog("\Spike Projectile Configuring\n"); //JLog
+		slog("\nSpike Projectile Configuring\n"); //JLog
 		spike_projectile = entity_new();
 		if (!spike_projectile) {
 			slog("Spike entity could not be allocated");
@@ -205,7 +205,7 @@ void projectiles_initialize() {
 	}
 	
 	else {
-		slog("\Straight Projectile Configuring\n"); //JLog
+		slog("\nStraight Projectile Configuring\n"); //JLog
 		straight_projectile = entity_new();
 		if (!straight_projectile) {
 			slog("Straight entity could not be allocated");
@@ -257,7 +257,7 @@ void projectiles_initialize() {
 	}
 	
 	else {
-		slog("\Tracking Projectile Configuring\n"); //JLog
+		slog("\nTracking Projectile Configuring\n"); //JLog
 		tracking_projectile = entity_new();
 		if (!tracking_projectile) {
 			slog("Tracking entity could not be allocated");
@@ -324,18 +324,22 @@ void projectile_copy(Entity* self, Entity* projToCopy) {
 		slog("Entity pointer not provided. Cannot copy projectile.");
 		return;
 	}
-	slog("Checkpoint 1");
+	if (!projToCopy) {
+		slog("There is no projectile to copy from. Perhpas they were not initialized properly?");
+		return;
+	}
+
 	if (projToCopy->name) {
 		gfc_line_cpy(self->name, projToCopy->name);  //Copy A into B  and make sure it's not longer than the length of a Line.
 	}
 	else {
 		slog("FUCK me we don't have a name >:(");
 	}
-	slog("Checkpoint 2");
+
 	self->health = projToCopy->health;
-	slog("Checkpoint 3");
+
 	self->damage = projToCopy->damage;
-	slog("Checkpoint 4");
+
 	self->mesh = projToCopy->mesh; // This mesh should NOT be freed.  We're just referencing it to use it to render THIS distinct, individual Entity
 	if (!self->mesh) { slog("Mesh could not be copied for projectile '%s'", self->name); return; }
 

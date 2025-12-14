@@ -131,6 +131,30 @@ void window_set_active(UI_Window* windowToSet);
  */
 UI_Window* window_search_by_name(const char* windowName);
 
+/**
+ * @brief Retrieve a pointer to the UI element in the provided Window's element list
+ * @param elementName - the name of the element - as per the window's def file (string)
+ * 
+ * @param: window - pointer to the UI_Window object to search in
+ * OR:
+ * @param: windowName - the NAME of the window to search in
+ * @note: window pointer takes precedence. So be sure to set it to NULL if you want to use the window name instead
+ * 
+ * @return NULL if no window with a matching name was found; otherwise: pointer to the window (its spot on the subsystem's list)
+ */
+UI_Element* window_retrieve_element_by_name(const char* elementName, UI_Window* window, const char* windowName);
+
+
+// I realize this function is a little silly.. since I have the bounds ANYWAY but uhhh. ig it's nice to have ?/
+
+/**
+ * @brief return the dimensions of a UI element. (since all UI is 2D, returns a Rect)
+ * @param: element - pointer to the element to search for
+ * @return the GFC_Rect corresponding to the element's position on the screen (image size for Images & Buttons; font bounds for Labels);
+ *			0,0,0,0 if nothing matched
+
+ */
+GFC_Rect ui_element_return_position(UI_Element* element/*, UI_Window* window, const char* windowName*/);
 
 /**
  * @brief Return the

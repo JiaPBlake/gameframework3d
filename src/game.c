@@ -80,7 +80,7 @@ int main(int argc,char *argv[])
     //Entity *player;
 
     // Radar Sprite
-    Sprite* radarbg;
+    //Sprite* radarbg;
     UI_Window* testWindow;
 
     //Sound ??
@@ -99,12 +99,12 @@ int main(int argc,char *argv[])
     gf3d_vgraphics_init("config/setup.cfg");
     gf2d_font_init("config/font.cfg");
     //J add 3 lines:
-    text_init(1000);
+    text_init(500);
     ui_system_init(100);
     window_system_init(15);
 
-    gfc_action_init(1024);
-    gf2d_actor_init(1000);
+    gfc_action_init(1024); //default: 1025
+    gf2d_actor_init(1000);  //default: 1000
 
     //J add init:
     
@@ -126,13 +126,10 @@ int main(int argc,char *argv[])
     srand(SDL_GetTicks());
     slog_sync();
     //bg = gf2d_sprite_load_image("images/bg_flat.png");
-    radarbg = gf2d_sprite_load("images/ui/radar_bg.png", 250, 250,1);
+    //radarbg = gf2d_sprite_load("images/ui/radar_bg.png", 250, 250,1);
 
     testWindow = window_new();
     window_configure_from_file(testWindow, "defs/ui/window_flight_ui.def");
-    if (testWindow->name) {
-        slog("Test Window DOES infact have a name: %s",testWindow->name);
-    }
 
     gf2d_mouse_load("actors/mouse.actor");
     //J add:
@@ -152,18 +149,17 @@ int main(int argc,char *argv[])
         monster_spawn_test(gfc_vector3d(gfc_crandom() * 50, gfc_crandom() * 50, gfc_crandom() * 50), gfc_color(gfc_random(), gfc_random(), gfc_random(), 1));
     }*/
 
-    //Testing my player. Spawn it first (add it to the massive list of entities so that I can draw it)
-    //player = player_new_entity_test();
-    //slog("Game loaded player. With name %s",player->name);
-    //camera_entity_spawn(player);      //I am instead going to call this IN the player new function
+
     // More Skybox variable initialization:
     mesh = gf3d_mesh_load_obj("models/sky/sky.obj");
     texture = gf3d_texture_load("models/sky/sky.png");
     slog("Skybox Mesh & Texture loaded");
 
-    world = world_load("defs/terrain.def");
+    world = world_load("defs/obstacleLevel.def");
     //monster_spawn(testMonster2SpawnLoc, "defs/enemy_mover.def");
 
+    entity_set_radar_range();
+    world_setup_radar();
 
     // Audio..?  mainly the BGM     wait lmao make this a Honkai Part 2 track
     music = gfc_sound_load_music("audio/Mountkid_Dino.mp3");
@@ -183,7 +179,7 @@ int main(int argc,char *argv[])
         entity_system_think_all();
         //space_update();
         entity_system_update_all();
-
+        entity_update_radar();      //updates the screen positions of all entities in range of me
 
 
         //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
@@ -197,18 +193,20 @@ int main(int argc,char *argv[])
                 //3D draws
             gf3d_mesh_sky_draw(mesh, id, GFC_COLOR_WHITE, texture);
             //world after the sky, before the entities.  But it doesn't really matter because the pipelines are submitted in the correct order
-            world_draw(world);
+            world_draw(world, lightPos, GFC_COLOR_RED);
 
             gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED);
 
 
-                entity_system_draw_all(lightPos, GFC_COLOR_WHITE);
+                //entity_system_draw_all(lightPos, GFC_COLOR_WHITE);  // no longer drawing ALL entities in the list, because of the way I've done obstacles. Now, I draw the world's entities when I draw the world
 
                 //2D draws
                 //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0));
                 window_draw(testWindow);
-                gf2d_sprite_draw_simple(radarbg, gfc_vector2d(50,150),0);
-                
+                //gf2d_sprite_draw_simple(radarbg, gfc_vector2d(50,150),0); //no longer need this now that it's part of the Flight UI window
+                sprite_draw_enemies_on_radar();
+
+
                 gf2d_font_draw_line_tag("ALT+F4 to exit",FT_H1,GFC_COLOR_WHITE, gfc_vector2d(10,10));
                 gf2d_mouse_draw();
                 // J note: consider getting rid of all the 2D draws in case the agumon doesn't render

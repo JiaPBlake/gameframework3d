@@ -1,0 +1,26 @@
+"projectile_List": [
+	{
+		"name": "spike",
+		"defFile": "defs/projectile_spike.def"
+	},
+	{
+		"name": "straight",
+		"defFile": "defs/projectile_spike.def"
+	},
+	{
+		"name": "tracking",
+		"defFile": "defs/projectile_spike.def"
+	},
+	{
+		"name": "spike",
+		"defFile": "defs/projectile_spike.def"
+	},
+	{
+		"name": "spike",
+		"defFile": "defs/projectile_spike.def"
+	},
+	{
+		"name": "spike",
+		"defFile": "defs/projectile_spike.def"
+	}
+]

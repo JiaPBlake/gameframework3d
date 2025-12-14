@@ -3,7 +3,7 @@
 #include "gfc_list.h"
 #include "player.h"
 #include "monster.h"
-//#include "object.h"
+#include "obstacles.h"
 //#include "items.h"
 //
 //#include "npc.h"
@@ -62,6 +62,31 @@ static SpawnPair spawn_list[] =
 		"projectile_straight_test", //name
 		"defs/projectile_straight.def", //name of the def file
 		monster_spawn //assign the spawn function
+	},
+	{
+		"ring", //type
+		"defs/obstacle_ring.def", //name of the def file
+		obstacle_spawn //assign the spawn function
+	},
+	{
+		"tunnel", //type
+		"defs/obstacle_tunnel.def", //name of the def file
+		obstacle_spawn //assign the spawn function
+	},
+	{
+		"air_mine", //type
+		"defs/obstacle_air_mine.def", //name of the def file
+		obstacle_spawn //assign the spawn function
+	},
+	{
+		"pillar", //type
+		"defs/obstacle_pillar.def", //name of the def file
+		obstacle_spawn //assign the spawn function
+	},
+	{
+		"end_point", //type
+		"defs/obstacle_end_point.def", //name of the def file
+		obstacle_spawn //assign the spawn function
 	},
 	/*
 	{

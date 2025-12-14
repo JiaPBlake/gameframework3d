@@ -23,6 +23,14 @@ Entity* player_new_entity_test();
 */
 Entity* player_get_the();
 
+
+/*
+ * @brief get the range of the data as defined by the player's data
+ * @return 0 on error, otherwise: the scale at which the radar reflects world space.
+	Ex:  if an enemy is 10 units away from me in world space, and my radar_scale is 5, then they should be 2 units away from me in screen_space
+*/
+float player_get_radar_scale();
+
 /*
  * @brief get the player's current forward-facing direction
  * @param: out - optional pointer to an output vector
@@ -30,6 +38,14 @@ Entity* player_get_the();
 */
 
 GFC_Vector3D player_get_forward_vector(GFC_Vector3D *out);
+
+/*
+ * @brief get the player's current upward direction
+ * @param: out - optional pointer to an output vector
+ * @return NULL on error,  or the up 3D vector
+*/
+
+GFC_Vector3D player_get_up_vector(GFC_Vector3D* out);
 
 /*
  * @brief return the points of the type provided that the player currently has

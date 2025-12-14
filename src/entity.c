@@ -18,6 +18,8 @@ static EntitySystem entity_system = { 0 };
 static World* theWorld;
 
 static int damageCooldown = 100;
+UI_Element* radar = { 0 };
+static float radar_range = 0;
 
 // Forward declaration of clean-up related functions
 void entity_system_close();
@@ -57,18 +59,14 @@ void entity_free(Entity* ent) {
 	//PLEASE be sure to comment out these slog statements once I start making a bunch of projectiles,, LOL
 	if (ent->name) slog("Entity with name: '%s' is about to be freed", ent->name); 
 	if (ent->data_free) ent->data_free(ent);  //IF I have a free function (for my internal data).
-	slog("Checkpoint 7");
 	//Free the MESH
 	if (ent->mesh) {
-		slog("Checkpoint 8");
-		if (gfc_line_cmp(ent->name, "player") == 0) slog("Pointer address of mesh with filename: '%s' is: %p",ent->mesh->filename, ent->mesh);
+		//if (gfc_line_cmp(ent->name, "player") == 0) slog("Pointer address of mesh with filename: '%s' is: %p",ent->mesh->filename, ent->mesh);
 		gf3d_mesh_free(ent->mesh);
-		slog("Checkpoint 9");
 	}
 	else {
 		slog("Entity %s DID NOT HAVE a mesh to free", ent->name);
 	}
-	slog("Checkpoint 10");
 	//Free the Texture
 	if (ent->texture) {
 		gf3d_texture_free(ent->texture);
@@ -535,14 +533,22 @@ int entity_collision_check(Entity* self, Entity* other) { //the way he's doing E
 	//for (j = 0; j < d; j++) {
 	//bp = b->volume; /*gfc_list_nth(b->volumes, j);*/
 	bp.type = 5; //bc 5 represents boxes I think
-	bp.s.b = self->bounds;
+	bp.s.b = other->bounds;
 	bpTest = gfc_primitive_offset(bp, other->position);
+	/* //holy.. SHIT I was setting  BP TO SELF'S BOUNDS THIS WHOLE TIMEEEE?????????
+	if (other->team & ETT_obstacles) { //Jlog
+		slog("Other's bounds are:\nx:%f, y:%f, z:%f\tw:%f, h:%f, d:%f", gfc_vector3d_to_slog(other->bounds), other->bounds.w, other->bounds.h, other->bounds.d);
+	}*/
 
 
 	//if (!entity_layer_check()) return 0;   //if there IS no layer, return 0.  So now we need to be sure that we set the mask to allow things to collide
 
 	result = gfc_box_overlap(apTest.s.b, bpTest.s.b);
-	//if (result) slog("Boxes overlaped");
+	//if (result) { //Jlog
+	//	//slog("Boxes overlaped");
+	//	slog("A's box is:\nx:%f, y:%f, z:%f\tw:%f, h:%f, d:%f", gfc_vector3d_to_slog(apTest.s.b), apTest.s.b.w, apTest.s.b.h, apTest.s.b.d);
+	//	slog("B's box is:\nx:%f, y:%f, z:%f\tw:%f, h:%f, d:%f", gfc_vector3d_to_slog(bpTest.s.b), bpTest.s.b.w, bpTest.s.b.h, bpTest.s.b.d);
+	//}
 	return result;
 
 }
@@ -610,9 +616,108 @@ void projectile_damage(Entity *projectile, Entity* collidedEnt) {
 }
 
 
+void entity_set_radar_range() {
+	radar = window_retrieve_element_by_name("Radar_bg", NULL, "Flight UI");
+	radar_range = radar->ui.image.sprite_size.x;
+	float radar_scale = player_get_radar_scale();
+	radar_range = radar_range*radar_scale;
+	slog("The radar's range should be: %f", radar_range);
+}
 
+// return
+UI_Element* entity_get_radar(float* rangeOutput) {
+	*rangeOutput = radar_range;
+	return radar;
+}
 
+void entity_update_radar() {
+	if (!radar) {
+		slog("No radar. Can't update entities");
+		return;
+	}
+	Entity* player = { 0 };
+	player = player_get_the();
+	if (!player) return;
+	
+	World* world = get_world();
+	Entity* other = {0};
+	GFC_Vector3D delta;
+	float distance = 0;
+	GFC_Vector3D radar_Pos = {0};
+	GFC_Vector2D radar_center = { 0 };
+	gfc_vector2d_add(radar_center, radar->ui.image.position, radar->ui.image.center);
 
+	float radar_scale = 0;
+	GFC_Vector3D player_direction = player_get_forward_vector(NULL);
+	player_direction.z = 0;
+	gfc_vector3d_normalize(&player_direction);
+	float playerAngle = 0;
+	playerAngle = gfc_vector2d_angle(gfc_vector3dxy(player_direction));
+	float myAngle = 0;
+	float angleToRotateBlip = 0;
+
+	int i, c, j = 0;
+	if (world->entity_list) {
+
+		//clear the previous radar_list
+		if (world->radar_list_count > 0) {
+			//gfc_list_clear(world->radar_list);
+			memset(world->radar_list, 0, sizeof(GFC_Vector3D)*MAX_RADAR_BLIPS);
+			world->radar_list_count = j;
+		}
+
+		c = gfc_list_count(world->entity_list);
+		radar_scale = player_get_radar_scale();
+		for (i = 0; i < c; i++) {
+			other = gfc_list_get_nth(world->entity_list, i);
+			if (other->_inuse && other->team != ETT_player) {
+				gfc_vector3d_sub(delta, other->position, player->position);
+				// if the other entity is within my range:
+				distance = gfc_vector3d_magnitude_squared(delta);
+				//slog("distance is: %f", distance);
+				if ( distance < (radar_range * radar_range)) {
+					distance = sqrt(distance);
+					// I don't care what their Z axis (Up down) position is.  Just the X & Y plane
+					delta.z = 0;
+					gfc_vector3d_normalize(&delta);
+
+					// Now, this serves as a directional vector.
+					radar_Pos.x = delta.x;	// this one needs to be negated actually :/   bigger values go Left in 3D space. 
+					radar_Pos.y = delta.y;  //which workes out great, because  bigger values go down,  
+					
+
+					// HOOOOOOOOOOOGHHH FUCK I HAVE TO ROTATE BASED OFF MY ROTATIONNNN RAAGGHH.  Ok, but. I should only have to rotate about the player's GLOBAL up..
+					//slog("\nPlayer's angle in world space: %f", playerAngle*GFC_RADTODEG);
+					// holy..   what the.  Angle 0  is in 3D space's negative -Y direction...
+
+					myAngle = gfc_vector2d_angle(gfc_vector3dxy(radar_Pos));
+					// and delta IS, in fact, facing toward the player,  so the angle if I stand right in front of test_monster is ~180...
+					//slog("\nOthers's angle in world space: %f", myAngle * GFC_RADTODEG);
+					angleToRotateBlip = gfc_angle_between_radians(playerAngle, myAngle);
+
+					gfc_vector3d_rotate_about_z(&radar_Pos, angleToRotateBlip);
+					radar_Pos.x = -radar_Pos.x;
+
+					//When I convert from 3d World space  to screen space,  be sure to scale by whatever the player's  defined  radar scale is.  Grab it from data
+					gfc_vector3d_scale(radar_Pos, radar_Pos, (distance/ radar_scale));
+					//slog("\nRadar Position: x:%f, y:%f",radar_Pos.x, radar_Pos.y);
+
+					gfc_vector2d_add(radar_Pos, radar_Pos, radar_center);
+					//slog("\nScreen Position: x:%f, y:%f", radar_Pos.x, radar_Pos.y);
+
+					//remember, the Z coord of my 2D radar position serves as the frame, and nothing more
+					radar_Pos.z = 0; //initialize to frame 0
+					//slog("ENT IN RANGE");
+					//gfc_list_append(world->radar_list,&radar_Pos);
+					world->radar_list[j] = radar_Pos;
+					j++;
+					world->radar_list_count = j;
+				}
+				
+			}
+		}
+	}
+}
 
 
 

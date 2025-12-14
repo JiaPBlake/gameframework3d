@@ -94,6 +94,8 @@ typedef struct Entity_S {
 	void				(*think)(struct Entity_S *self);
 	void				(*update)(struct Entity_S *self);
 
+	void				(*collide_callback)(struct Entity_S* self);
+
 	//ohh yeah.  Data
 	void			   *data;
 	void				(*data_free)(struct Entity_S* self);
@@ -180,6 +182,25 @@ Uint8 entity_world_floor_collision(Entity* ent, World* world, GFC_Vector3D* cont
  * @return: The vector representing the world's floor
 */
 GFC_Vector3D entity_get_floor_position();
+
+
+
+/**
+ * @brief: Return the radar information that the entity system is using.  (I know I'm doing this a little backwards.. I just need it work, okay??)
+ * @param: rangeOutput - pointer to the float you want to house the range of the radar (Also acts as a return value)
+ * @return: pointer to the radar element from the Flight UI's Window element_list
+*/
+UI_Element* entity_get_radar(float *rangeOutput);
+
+/**
+ * @brief: Update the player's radar based on near enough enemies
+*/
+void entity_update_radar();
+
+/**
+ * @brief: Set the range of the radar (based on its sprite) for the entity system to determine who is near me
+*/
+void entity_set_radar_range();
 
 
 //  Callback functions for collision

@@ -331,15 +331,15 @@ void camera_ent_add_on_flying(Entity *self, CameraEntityData* data) {
 	gfc_vector3d_sub(data->direction, data->target->position, self->position);
 	gfc_vector3d_normalize(&data->direction); // at this point,  upon spawn, this is essentially my Forward
 	data->forward = data->direction; // Really, this should automatically be (0, -1, 0)
-	slog("My camera's forward vector has values:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->forward));
+	//slog("My camera's forward vector has values:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->forward)); //Jlog
 	data->up = gfc_vector3d(0, 0, 1);
 	// Right vector we can always re-calculate. Because forward is going to be moving a LOTT.
 	//data->right = gfc_vector3d(1, 0, 0); //Just hardcode initialize this
 	gfc_vector3d_cross_product(&data->right, data->forward, data->up);	
 
 	gfc_vector3d_copy(data->myQuat.normalVector, data->right);
-	slog("My camera's right vector is:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->right));
-	slog("My Quat's normal axis is thus: x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->myQuat.normalVector));
+	//slog("My camera's right vector is:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->right));  //Jlog
+	//slog("My Quat's normal axis is thus: x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->myQuat.normalVector));  //Jlog
 	self->quatVec = jb_quaternion_vector(data->myQuat.normalVector, data->myQuat.angle);
 }
 
@@ -366,6 +366,7 @@ void camera_entity_think_fly(Entity* self) {
 	if ((!self) || (!self->data)) return;
 	data = self->data;
 
+	/* // I instead sync with the player now.  Although, this works fine.  I would just have to make sure I update the turn value in BOTH def files
 	//Lookies:
 	if (gfc_input_command_down("panleft")) {
 		//data->alpha += data->turn;
@@ -489,6 +490,9 @@ void camera_entity_update_fly(Entity *self) {
 			//  My angle never gets reset...
 
 	gfc_vector3d_copy(data->myQuat.normalVector, data->right);
+	
+	self->quatVec = data->target->quatVec;
+	quaternion_rotate(&self->quatVec, gfc_vector3d(0, 0, 1), 180 * GFC_DEGTORAD);
 	gf3d_camera_set_rotation_q(self->quatVec);
 
 	if (gfc_input_command_down("log")) {
@@ -515,9 +519,9 @@ void camera_entity_update_fly(Entity *self) {
 	gf3d_camera_set_position(self->position);
 
 	if (gfc_input_command_down("log")) {
-		//slog("offsets's position is: \OFF x: %f, y: %f, z: %f", gfc_vector3d_to_slog(offset_Behind));
-		//slog("Player's position is: \nPLY x: %f, y: %f, z: %f", gfc_vector3d_to_slog(data->target->position));
-		//slog("Camera's position is: \nCAM x: %f, y: %f, z: %f", gfc_vector3d_to_slog(self->position));
+		slog("offsets's position is: \OFF x: %f, y: %f, z: %f", gfc_vector3d_to_slog(offset_Behind));
+		slog("Player's position is: \nPLY x: %f, y: %f, z: %f", gfc_vector3d_to_slog(data->target->position));
+		slog("Camera's position is: \nCAM x: %f, y: %f, z: %f", gfc_vector3d_to_slog(self->position));
 	}
 
 	

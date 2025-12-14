@@ -138,15 +138,19 @@ void jb_quaternion_multiply(GFC_Vector4D *output, GFC_Vector4D quat1, GFC_Vector
 	resultantQuat.y = q1Scaled.y + q2Scaled.y + crossProd.y;
 	resultantQuat.z = q1Scaled.z + q2Scaled.z + crossProd.z;
 
+
+	// Trying to fix my weird mfing gimble-lock problem...  Putting a pin in this bc I just don't think writing out the WHOLE formula will change anything
+	/* //it's the same fucking thing, I still have the problem
+	resultantQuat.w = quat1.w * quat2.w - quat1.x * quat2.x - quat1.y * quat2.y - quat1.z * quat2.z;
+	resultantQuat.x = quat1.w * quat2.x + quat1.x * quat2.w + quat1.y * quat2.z - quat1.z * quat2.y;
+	resultantQuat.y = quat1.w * quat2.y + quat1.y * quat2.w + quat1.z * quat2.x - quat1.x * quat2.z;
+	resultantQuat.z = quat1.w * quat2.z + quat1.z * quat2.w + quat1.x * quat2.y - quat1.y * quat2.x;
+	*/
+
 	output->x = resultantQuat.x;
 	output->y = resultantQuat.y;
 	output->z = resultantQuat.z;
-	output->w = resultantQuat.w;
-
-	// Trying to fix my weird mfing gimble-lock problem...  Putting a pin in this bc I just don't think writing out the WHOLE formula will change anything
-	//resultantQuat.w = (quat1.w*quat2.w - quat1.x* quat2.x - quat1.y* quat2.y - quat1.z* quat2.z);
-
-
+	output->w = resultantQuat.w;	
 
 
 	quaternion_normalize(output);

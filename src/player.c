@@ -9,6 +9,7 @@
 #include "player.h"
 
 #include "projectile.h" // Both to spawn the player's projectile, and ALSO! To configure the projectiles before any other entity needs the
+#include "obstacles.h" //god please don't break..
 
 /*
 #include "camera.h"
@@ -39,11 +40,14 @@ void player_damage(Entity* self, Entity* other, Entity* creit, float damage, Uin
 void player_data_free(Entity* self);
 void player_think(Entity* self);
 void player_move_test(Entity* self);
+void player_handle_obstacle_collission(Entity* self, Entity* other, ObstacleType type);
 
 Uint8	_moving = 0;
 Uint8	_dead = 0;
 Uint8	_flying = 0;
 Uint8	_attacking = 0; //definitely gonna wanna make more than one of these  for the TYPE of attack.  but.. yeah !
+
+int		animation_flight_timer = 0;  //The cap that we reset timer to
 
 //This could also be an entity thing:
 int healthDecreaseCooldown = 20;
@@ -58,9 +62,14 @@ Entity* thePlayer = NULL;
 typedef struct {
 	Entity			*camera;  //Camera entity that will follow us around. In case I need to access it
 	GFC_Color		originalColor;
+	float			originalMaxSpeed;
 	Mesh			*mesh_original; // The original (T-posing) mesh of the dino
 	Mesh			*mesh_flying_wing_up; // The mesh to use when flying  (Wing up)
+	Mesh			*mesh_flying_wing_down; // The mesh to use when flying  (Wing down)
+	Mesh			*mesh_breath_attack;	// Mesh to use when attacking (breath attacks)
+	Mesh			*mesh_tail_attack;	// Mesh to use when attacking (tail attacks)
 
+	int				animation_flight_time; // The number of frames that should pass before we flap our wings -- the cap that we reset the timer (global variable ^) to.
 
 	Entity			*projectile;
 	Uint8			_projectileFired;
@@ -75,7 +84,8 @@ typedef struct {
 	GFC_Vector3D	angle_vector;
 	float			turn;
 
-	Quaternion		myQuat; //uhh  Normally I'm just gonna wanna rotate my BY right axis soo. Make data->myQuat.normalVector = data->right
+
+	float			radar_scale;  // The scale between my radar's Screen space and 3D World space
 
 }PlayerEntityData;
 
@@ -98,6 +108,18 @@ void player_data_free(Entity* self) {
 		//slog("data->mesh_flying_up filename: '%s' is: %pp", data->mesh_flying_wing_up->filename, data->mesh_flying_wing_up); //Jlog
 		gf3d_mesh_free(data->mesh_flying_wing_up);
 	}
+	if (data->mesh_flying_wing_down) {
+		//slog("data->mesh_flying_up filename: '%s' is: %pp", data->mesh_flying_wing_down->filename, data->mesh_flying_wing_down); //Jlog
+		gf3d_mesh_free(data->mesh_flying_wing_down);
+	}
+	if (data->mesh_breath_attack) {
+		//slog("data->mesh_flying_up filename: '%s' is: %pp", data->mesh_breath_attack->filename, data->mesh_breath_attack); //Jlog
+		gf3d_mesh_free(data->mesh_breath_attack);
+	}
+	if (data->mesh_tail_attack) {
+		//slog("data->mesh_flying_up filename: '%s' is: %pp", data->mesh_tail_attack->filename, data->mesh_tail_attack); //Jlog
+		gf3d_mesh_free(data->mesh_tail_attack);
+	}
 
 	//free the data once we're done with it
 	free(data);	//BECAUSEE   my Entity, self.  ONLY knows "data"  as a void pointer.  It does not know that it's a PlayerEntityData
@@ -117,7 +139,16 @@ void player_animation(Entity* player) {
 	data = (PlayerEntityData*)player->data; //cast the Void pointer specifically to a PlayerEntityData* pointer
 
 	if (_flying) {
-		player->mesh = data->mesh_flying_wing_up;
+		animation_flight_timer--; // decrease the timer
+		if (animation_flight_timer < 0) {
+			if (player->mesh == data->mesh_original || player->mesh == data->mesh_flying_wing_up) {
+				player->mesh = data->mesh_flying_wing_down;
+			}
+			else if (player->mesh == data->mesh_original || player->mesh == data->mesh_flying_wing_down) {
+				player->mesh = data->mesh_flying_wing_up;
+			}
+			animation_flight_timer = data->animation_flight_time; //reset the timer
+		}
 	}
 	else {
 		player->mesh = data->mesh_original;
@@ -206,7 +237,7 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	}
 
 	// Since the player will almost always be the first entity made, configure the projectiles before it spawns.  (should.. DEFINITELY have architected this better but whatever)
-	//projectiles_initialize();
+	//projectiles_initialize();  //moved to world because that makes infinitely more sense; I just hope it doesn't cause a circular dependency :||
 	
 	self = entity_new();  //create the new entity [spot in our total Entity List]. Where-in its _inuse flag will be set.
 	//now, we have an empty section of memory to work with, to fill in all the data members of our Entity class
@@ -258,13 +289,17 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 		slog("Player entity could not allocate any data");
 	}
 	//now initialize all the player data I need to.
-
+	sj_object_get_float(json, "radar_scale", &data->radar_scale);	//How fast I should turn
+	slog("Player's radar Scale is: %f", data->radar_scale);
 
 	// ======== Sequence of Meshes ==========
 	const char* filename = NULL;
 	data->mesh_original = self->mesh;  // holy fuck I think it's because I implemented get it by filename . SPECIFICALLY BECAUSE I FREE THE TEST MONSTER'S MESH FIRST THING!! RAAHHH
 	
-	
+	sj_object_get_int(json, "animation_flight_timer", &data->animation_flight_time);
+	animation_flight_timer = data->animation_flight_time;
+	slog("\n\nFlight time is set to: %i", data->animation_flight_time);
+
 	filename = sj_object_get_string(json, "mesh_fly_up");
 	if (filename) { //if it has a mesh
 		data->mesh_flying_wing_up = gf3d_mesh_load_obj(filename);
@@ -275,11 +310,23 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	else {
 		slog("Filename could not be read for Flying (UP) Mesh");
 	}
+	filename = NULL;
+	filename = sj_object_get_string(json, "mesh_fly_down");
+	if (filename) { //if it has a mesh
+		data->mesh_flying_wing_down = gf3d_mesh_load_obj(filename);
+		if (!data->mesh_flying_wing_down) {
+			slog("Flying (DOWN) Mesh did not load for the player from obj file: %s", filename);
+		}
+	}
+	else {
+		slog("Filename could not be read for Flying (DOWN) Mesh");
+	}
 
 
 	// =============================
 
 	data->originalColor = self->color;
+	data->originalMaxSpeed = self->maxSpeed;
 	sj_object_get_float(json, "turn", &data->turn);	//How fast I should turn
 
 	
@@ -304,11 +351,11 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	data->camera = camera_entity_spawn(self, "defs/camera_entity.def");
 
 	data->forward_vector = self->forward_direction;
-	slog("My player's forward vector has values:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->forward_vector));
+	//slog("My player's forward vector has values:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->forward_vector)); //Jlog
 	data->up_vector = gfc_vector3d(0, 0, 1); //initialize it as global up to start with
 	// Right vector we can always re-calculate. Because forward is going to be moving a LOTT.
 	gfc_vector3d_cross_product(&data->right_vector, data->forward_vector, data->up_vector); //Right is F X U
-	slog("My player's right vector is:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->right_vector));
+	//slog("My player's right vector is:  x:%f, y:%f, z:%f", gfc_vector3d_to_slog(data->right_vector));	//Jlog
 
 	self->up_direction = data->up_vector;
 	self->right_direction = data->right_vector;
@@ -339,7 +386,7 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 }
 
 
-//Depreciated
+//Deprecated
 /*Entity* player_new_entity_test(/*GFC_Vector3D position, const char* defFile asterisk/) //added def file const char *
 {
 	Entity* self;
@@ -482,19 +529,71 @@ void player_take_damage(Entity* self, int damage) {
 	}
 }
 
+float player_get_radar_scale() {
+	if (!thePlayer || !thePlayer->data) return;
+
+	PlayerEntityData* data;
+	data = thePlayer->data;
+
+	return data->radar_scale;
+}
 
 GFC_Vector3D player_get_forward_vector(GFC_Vector3D* out) {
-	if (!thePlayer) {
+	if (!thePlayer || !thePlayer->data) {
 		slog("No player to return the forward vector of...");
 		return;
 	}
 	PlayerEntityData* data;
 	data = thePlayer->data;
-	out->x = thePlayer->forward_direction.x;
-	out->y = thePlayer->forward_direction.y;
-	out->z = thePlayer->forward_direction.z;
+	if(out){
+		out->x = thePlayer->forward_direction.x;
+		out->y = thePlayer->forward_direction.y;
+		out->z = thePlayer->forward_direction.z;
+	}
 	return thePlayer->forward_direction;
 }
+
+GFC_Vector3D player_get_up_vector(GFC_Vector3D* out) {
+	if (!thePlayer || !thePlayer->data) {
+		slog("No player to return the forward vector of...");
+		return;
+	}
+	PlayerEntityData* data;
+	data = thePlayer->data;
+	out->x = thePlayer->up_direction.x;
+	out->y = thePlayer->up_direction.y;
+	out->z = thePlayer->up_direction.z;
+	return thePlayer->up_direction;
+}
+
+
+void player_handle_obstacle_collission(Entity* self, Entity* other, ObstacleType type) {
+	if ((!self) || (!other) || (!type)) return;
+	switch (type)
+	{
+	case OBT_Ring:
+		slog("not yet fully supported");
+		//player_increase_points();   //both for leveling up AND for keeping track of how many rings passed.  prob won't be a 1:1 ratio but, who knows !
+		break;
+	case OBT_Tunnel:
+		slog("not yet supported");
+		break;
+	case OBT_Air_Mine:
+		player_take_damage(self, other->damage);
+		break;
+	case OBT_Pillar:
+		slog("not yet supported");
+		break;
+	case OBT_EndPoint:
+		slog("not yet supported");
+		break;
+	default:
+		break;
+	}
+
+}
+
+
 
 void player_think(Entity* self) {
 	if (!self) return;
@@ -582,7 +681,6 @@ void player_think(Entity* self) {
 
 	if (gfc_input_command_down("panup")) {
 		data->angle_vector.x += data->turn;
-		//data->myQuat.angle += data->turn;
 	}
 	else if (gfc_input_command_down("pandown")) {
 		data->angle_vector.x -= data->turn;
@@ -615,6 +713,19 @@ void player_think(Entity* self) {
 				}
 				//slog("Colliding with %s", other->name);
 			}
+
+			if (other->team & ETT_obstacles) {
+				ObstacleType type = OBT_None;
+				type = obstacle_get_type(other);
+				player_handle_obstacle_collission(self, other, type);
+				// if I monster collides with me, I should take damage
+				if (other->collide_callback) {
+					//slog("Ring callback called");
+					//other->collide_callback(other);
+					//player_point();
+				}
+				//slog("Colliding with %s", other->name);
+			}
 		}
 	}
 	healthDecreaseTimer--;
@@ -625,7 +736,7 @@ void player_think(Entity* self) {
 
 	// ------------------------------------------ MOVES
 
-	/*if (gfc_input_command_down("special1")) {  //World Forward = +Y  Camera Forward is facing -Y
+	/*if (gfc_input_command_down("attack_spike")) {  //World Forward = +Y  Camera Forward is facing -Y
 		perform_move();  //WHAT THE-  ANIMATIONS!?
 		//slog("Player's acceleration vector now has values:\nx: %f, y: %f, z: %f", self->acceleration_vector.x, self->acceleration_vector.y, self->acceleration_vector.z);
 	}*/
@@ -659,30 +770,37 @@ void player_update(Entity* self) {
 		// .y = move along my FORWARD vector		BY that much.  So I do kinda want to retain the exact value of each dimension
 		// .z = move along my UP vect
 
-	GFC_Vector3D accel = gfc_vector3d(0, 0, 0);
+	GFC_Vector3D accely = gfc_vector3d(0, 0, 0);
+	GFC_Vector3D accelx = gfc_vector3d(0, 0, 0);
+	GFC_Vector3D accelz = gfc_vector3d(0, 0, 0);
 	// if I'm moving in the y,  set the direction to be forward instead
 	if (self->acceleration_vector.y) {
-		gfc_vector3d_add(accel, accel, self->forward_direction);
-		gfc_vector3d_normalize(&accel);
-		gfc_vector3d_scale(accel, accel, self->acceleration_vector.y);
+		gfc_vector3d_add(accely, accely, self->forward_direction);
+		gfc_vector3d_normalize(&accely);
+		gfc_vector3d_scale(accely, accely, self->acceleration_vector.y);
 		//slog("My accel is:\nVEL x:%f, y:%f, z:%f", gfc_vector3d_to_slog(accel));
 		////if ( < 0) {
 		//	slog("Acceleration vector y value is: %f", );
 		////}
 	}
 	if (self->acceleration_vector.x) {
-		gfc_vector3d_add(accel, accel, self->right_direction);
-		gfc_vector3d_normalize(&accel);
-		gfc_vector3d_scale(accel, accel, self->acceleration_vector.x);
+		gfc_vector3d_add(accelx, accelx, self->right_direction);
+		gfc_vector3d_normalize(&accelx);
+		gfc_vector3d_scale(accelx, accelx, self->acceleration_vector.x);
 	}
 	if (self->acceleration_vector.z) {
-		gfc_vector3d_add(accel, accel, self->up_direction);
-		gfc_vector3d_normalize(&accel);
-		gfc_vector3d_scale(accel, accel, self->acceleration_vector.z);
+		gfc_vector3d_add(accelz, accelz, self->up_direction);
+		gfc_vector3d_normalize(&accelz);
+		gfc_vector3d_scale(accelz, accelz, self->acceleration_vector.z);
 	}
+	GFC_Vector3D accel = { 0 };
+	gfc_vector3d_add(accel, accel, accely);
+	gfc_vector3d_add(accel, accel, accelx);
+	gfc_vector3d_add(accel, accel, accelz);
 	if(accel.x > 0 || accel.y > 0 || accel.z > 0) gfc_vector3d_normalize(&accel);
 
 // this takes care of increasing our speed.
+	gfc_vector3d_scale(accel, accel, 1/self->accelerationFactor);
 	gfc_vector3d_add(self->velocity, self->velocity, accel/*self->acceleration_vector*/);
 	//slog("Player's velocity vector now has values:\nx: %f, y: %f, z: %f", self->velocity.x, self->velocity.y, self->velocity.z); //Jlog
 	//slog("accel:\nACC x:%f, y:%f, z:%f", gfc_vector3d_to_slog(accel));
@@ -759,7 +877,7 @@ void player_update(Entity* self) {
 	quaternion_normalize(&newQuat);
 
 	// Y
-	axis = gfc_vector3d(0, 1, 0);
+	axis = gfc_vector3d(0, 1, 0);  // it doesn't fucking matter which axis I use  I STILL get that WEIRD FUCKING gimble lock shit
 	delta = jb_quaternion_vector(axis, data->angle_vector.y);
 	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL y axis
 

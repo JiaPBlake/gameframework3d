@@ -1,0 +1,28 @@
+{
+	"name": "obstacle_tunnel",
+	"mesh": "models/Tunnel/TorusRingTunnel.obj",
+	"texture": "models/Tunnel/TunnelBlue.png",
+	"origin": [ 0, 0, 0 ],
+	"boundingBox": {
+		"m": [ -7.5, -7.5, -18 ],
+		"s": [ 15, 15, 36 ]
+	},
+	"color": [ 255, 255, 255, 255 ],
+	"type": "tunnel",
+	"mask": "Monster",
+
+	"spawn_position": [ 0, 0, 0 ],
+	"spawn_rotation": [ 0, 0, 0 ],
+	"spawn_scale": [ 1, 1, 1 ],
+
+	"health": 5,
+	"damage": 30,
+	"range": 5,
+	"max_speed": 1,
+	"min_speed": 0,
+	"velocity": [ 0, 0, 0 ],
+	"max_downward_acceleration": 2,
+	"acceleration factor": 10,
+	"acceleration": 0,
+	"acceleration_vector": [ 0, 0, 0 ]
+}

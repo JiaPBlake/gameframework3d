@@ -470,8 +470,75 @@ UI_Window* window_search_by_name(const char* windowName) {
 		}
 	}
 	slog("Iterated through the entire list of windows and could not find Window by the name of: %s", windowName);
+	return NULL;
 }
 
+UI_Element* window_retrieve_element_by_name(const char* elementName, UI_Window* window, const char* windowName) {
+	UI_Window* win = { 0 };
+	if (!window) {
+		win = window_search_by_name(windowName);
+		if (!win) {
+			slog("Window could not be found using filename. Cannot retrieve UI element");
+		}
+	}
+	else {
+		win = window;
+	}
+	if ((!win) ||(!win->element_list) ) return;
+	
+	UI_Element* element = NULL;
+	int i, c;
+	c = gfc_list_count(win->element_list);
+	for (i = 0; i < c; i++) {
+		element = gfc_list_get_nth(win->element_list, i);
+		if (gfc_strlcmp(element->name, elementName) == 0) {
+			slog("Element with the name '%s' found!", elementName);
+			return element;
+		}
+		else {
+			element = NULL; // so that by the time we end the for loop, if we didn't find a match, element is still NULL and not just the last thing in the list
+		}
+	}
+	slog("Could not find element '%s' in provided window", elementName);
+	return element;
+}
+
+GFC_Rect ui_element_return_position(UI_Element* element/*, UI_Window* window, const char* windowName*/) {
+	GFC_Rect dimensions = gfc_rect(0, 0, 0, 0);
+	if (!element) return dimensions;
+	
+	// I soooo do not need this part
+	/*UI_Window* win = {0};
+	if (!window) {
+		win = window_search_by_name(windowName);
+		if (!win) {
+			slog("Window could not be found using filename. Cannot return UI element's dimensions");
+		}
+	}
+	else {
+		win = window;
+	}
+	*/
+	ElemTypes elemType = element->type;
+	
+	switch (elemType)
+	{
+	case ELEMT_L:
+		slog("not yet supported");
+		break;
+	case ELEMT_I:
+		dimensions = element->ui.image.bounds;
+		slog("Position of the images bounds are: x:%f, y:%f, w:%f, h:%f",dimensions.x, dimensions.y, dimensions.w, dimensions.h);
+		break;
+	case ELEMT_B:
+		slog("not yet fully supported");
+		break;
+	default:
+		break;
+	}
+
+	return dimensions;
+}
 
 UI_Window* window_get_prev() {
 	return previousWindow;

@@ -83,6 +83,7 @@ typedef struct Button_S {
 
 typedef enum
 {
+	ELEMT_NONE = 0,
 	ELEMT_L = 1,
 	ELEMT_I = 2,
 	ELEMT_B = 4,

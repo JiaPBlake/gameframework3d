@@ -6,6 +6,10 @@
 
 #include "gf3d_mesh.h"
 #include "space.h"
+#include "window.h"
+
+
+#define MAX_RADAR_BLIPS 20
 
 typedef struct {
 	GFC_TextLine		name;
@@ -16,12 +20,18 @@ typedef struct {
 
 	GFC_Color			lightColor;
 	GFC_Vector3D		lightPos;
-	//down the road:
+	
+	GFC_List			*obstacle_list; /**<List of objects to be contained in our world*/
 	GFC_List			*entity_list; /**<List of entities to be contained in our world*/
+	//GFC_List			*radar_list;   //no longer using a GFC list for this, because the void *data   it points to isn't stored anywhere...
+	GFC_Vector3D		radar_list[MAX_RADAR_BLIPS];
+	int					radar_list_count;
 	Space				*space;
 
 }World;
 
+
+void set_world_radar_list_length(World* world);
 
 /**
  * @brief Create new world object
@@ -39,6 +49,13 @@ World* world_load(const char* filename);
 
 void world_free(World* world);
 
+
+
+/**
+ * @brief Set up the radar('s range) (as per the entity system)
+*/
+void world_setup_radar();
+
 /**
  * @brief Get the active world (bc activeWorld is static)
  * @return NULL if it failed, else a pointer to the active world,
@@ -48,7 +65,24 @@ World* get_world();
 void set_world(World* worldToSet);
 
 
-void world_draw(World* world);
+/**
+ * @brief: Draw the world['s mesh]  AND  all the entities in the world
+ * @param: world - pointer to the world to be drawn
+ * 
+ * @NOTE:  The lighting parameters are to be sent to the Entity system's draw call.
+ * @NOTE: LIGHTING MUST BE PROVIDED
+ * @param: lightPost - where the light is in world space
+ * @param: lightColor - color of the light
+*/
+void world_draw(World* world, GFC_Vector3D lightPos, GFC_Color lightColor);
+
+/**
+ * @brief: Using a list that belongs to the world, 
+ * @Note:  world->radar_list  is a list of 3D positions
+ *			where the (x,y) is the Screen-space to draw the dot,  and the z coord serves as the frame (if I wanna be cool and make the rectangles blink).
+
+*/
+void sprite_draw_enemies_on_radar();
 
 
 Uint8 world_edge_test(World* world, GFC_Vector3D start, GFC_Vector3D end, GFC_Vector3D* contact);

@@ -153,24 +153,24 @@ void image_configure(UI_Image* self, SJson* json) {
 		self->center = gfc_vector2d(i_sp_sz.x * 0.5, i_sp_sz.y * 0.5);
 		self->framesPerLine = framesPerLine;		//might want to data drive this ?  oh. definitely wanna data drive this.  For the Dialogue-continue-arrow
 		self->frame = 0;
-
-		//images don't really need bounds..
-
-		/*GFC_Vector4D bounds;
-		sj_object_get_vector4d(json, "bounds", &bounds); 
-		self->bounds = gfc_rect_from_vector4(bounds); */
+		//slog("\ncenter is equal to: x:%f, y:%f\n", self->center.x, self->center.y); // idk why center doesn't work :/  smth smth 3D
 
 		GFC_Vector2D position = { 0 };
 		sj_object_get_vector2d(json, "position", &position);
 		//slog("image position should be set");
 		self->position = position;
 
+		//Image bounds will just be based off sprite size
+		/*GFC_Vector4D bounds;
+		sj_object_get_vector4d(json, "bounds", &bounds); */
+		self->bounds = gfc_rect(self->position.x, self->position.y, i_sp_sz.x, i_sp_sz.y);
+
 		//  No crop is a 4D vector of all 0's
 		GFC_Vector4D clip = {0};
 		sj_object_get_vector4d(json, "crop", &clip);
 
 		gfc_vector4d_copy(self->clip, clip);
-		slog("\ncenter is equal to: x:%f, y:%f\n", self->center.x, self->center.y);
+		
 	}
 	else { slog("Image Sprite couldn't be found"); }
 
@@ -298,6 +298,7 @@ void reset_selected() {
 
 void ui_element_configure(UI_Element* self, SJson* json) {
 	if ((!self) || (!json)) return;
+	sj_object_get_int(json, "invisible", &self->_invisible);
 
 	const char* string = NULL;
 	string = sj_object_get_string(json, "name");
@@ -306,7 +307,6 @@ void ui_element_configure(UI_Element* self, SJson* json) {
 		//slog("Name copied: %s",move_name);
 	}
 
-	sj_object_get_int(json, "invisible", &self->_invisible);
 
 	//Depending on the type,  call either  Label_configure  or button configure
 	if (self->type == ELEMT_L) {
@@ -326,7 +326,8 @@ void ui_element_configure(UI_Element* self, SJson* json) {
 		button_configure(&self->ui.button, json);
 		self->elem_draw = button_draw;
 	}
-
+	
+	
 }
 
 
