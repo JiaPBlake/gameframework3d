@@ -87,7 +87,7 @@ void projectile_configure_behavior_functions(Entity* self) {
 	ProjectileData* data;
 	if ((!self) || (!self->data)) return;
 	data = self->data;
-	slog("About to configure the projectile's behavior functions");
+	//slog("About to configure the projectile's behavior functions");
 	//Else if because it can only have one think funciton..  I doubt I'm going to have any monsters with type 'all', but even if I do I shouldn't try to assign more than 1 think function
 	if (data->projType & PT_Player_Spike) {
 		slog("Spike projectile found. Parent that created it is: %s. Functions not yet set up. Not setting", data->parent->name);
@@ -127,6 +127,22 @@ void projectiles_clean() {
 
 
 //  "One copy in memory and then a bunch of REFERENCES TO IT !!!" Figure out how to handle this...
+
+void projectile_entity_add_to_world(World *world) {
+	if (!world) return;
+	if (!world->entity_list) return;
+
+	if(spike_projectile) {
+		gfc_list_append(world->entity_list, spike_projectile);
+	}
+	if(straight_projectile) {
+		gfc_list_append(world->entity_list, straight_projectile);
+	}
+	if(tracking_projectile) {
+		gfc_list_append(world->entity_list, tracking_projectile);
+	}
+
+}
 
 void projectiles_initialize() {
 	SJson* json;
@@ -386,6 +402,7 @@ void projectile_copy(Entity* self, Entity* projToCopy) {
 
 	self->drawShadow = 0;
 	self->drawBounds = 0;
+	self->draw = projToCopy->draw;
 
 	// ==================================================================
 	ProjectileData* data;
@@ -459,7 +476,7 @@ Entity* projectile_new_entity(Entity* parent, int projectileType)
 	else {
 		slog("WE'RE FUCKED!!\WE'RE FUCKED!!\N WE ARE ABSOLUTELY FUCKED");
 	}
-	slog("The configured projectile has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
+	//slog("The configured projectile has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
 
 	//Space & Bodies:  (COLLISION)
 	//space_add_body(get_the_space(), self->body);
@@ -609,7 +626,7 @@ void set_projectile_active(Entity* projectile, Uint8 flagValue) {
 		
 		gfc_vector3d_copy(projectile->scale, data->originalScale);
 		gfc_vector3d_copy(projectile->velocity, data->originalVelocity);
-		//slog("Projectile refreshed. Set active");
+		slog("Projectile refreshed. Set active with a scale of: x: %f, y: %f, z: %f", gfc_vector3d_to_slog(projectile->scale));
 	}
 
 }

@@ -6,7 +6,7 @@
 	"mesh_fly_down": "models/dino/dino_wing_down.obj",
 	"mesh_breath_attack": "models/dino/dino_open_mouth.obj",
 	"mesh_tail_attack": "models/dino/dino_tail_attack.obj",
-	"draw_anims":0,
+	"draw_anims": 1,
 	"texture": "models/dino/dino.png",
 	"origin": [ 0, 0, -5 ],
 	"boundingBox": {
@@ -27,6 +27,9 @@
 	"quaternion_angle": 0,
 	"spawn_scale": [ 1, 1, 1 ],
 	"turn": 0.05,
+	"collission_cooldown": 20,
+	"shield_duration": 120,
+	"shield_cooldown": 30,
 
 	"health": 1000,
 	"max_speed": 3,
@@ -37,6 +40,6 @@
 	"acceleration_vector": [ 0, 0, 0 ],
 
 	"projectile_cooldown": 30,
-	"radar_scale": 2.5
+	"radar_scale": 2.8
 
 }

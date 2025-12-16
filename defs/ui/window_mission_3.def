@@ -1,0 +1,16 @@
+{
+  "window_name": "Mission one",
+
+  "labels": [
+    {
+      "name": "Mission 3 Title",
+      "text": "Mission: SURVIVE",
+      "tag": "dialogue",
+      "font_size": 2,
+      "color": [ 255, 0, 0, 255 ],
+      "position": [ 400, 100 ]
+    }
+
+  ]
+
+}

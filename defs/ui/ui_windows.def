@@ -15,10 +15,18 @@
 		{
 			"name": "Save File",
 			"filepath": "defs/ui/window_save_file.def"
-		}
+		},
 		{
-			"name": "dialogue_screen",
-			"filepath": "defs/ui/window_dialogue.def"
+			"name": "Mission one",
+			"filepath": "defs/ui/window_mission_1.def"
+		},
+		{
+			"name": "Mission two",
+			"filepath": "defs/ui/window_mission_2.def"
+		},
+		{
+			"name": "Mission three",
+			"filepath": "defs/ui/window_mission_3.def"
 		}
 
 	]

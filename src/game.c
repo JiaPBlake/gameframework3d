@@ -56,6 +56,7 @@ Uint8 _START_SCREEN = 0;
 Uint8 _EDITING = 0;
 Uint8 _GAME_STARTED;
 extern Uint8 _contentStarted; //from content editor
+extern Uint8 _drawMission; // from window
 
 void exitGame()
 {
@@ -204,6 +205,10 @@ int main(int argc,char *argv[])
         window_set_active(gameStartWindow);
         _START_SCREEN = 1;
     }
+
+    UI_Window* missionWindow;
+    missionWindow = window_search_by_name("Mission one");
+
     
     slog("\nBeginning game loop\n");
     // main game loop    
@@ -216,17 +221,21 @@ int main(int argc,char *argv[])
         _MOUSEBUTTON = gf2d_mouse_button_pressed(0); // 0 to specify I'm talking about the left mouse button
         gf2d_font_update();
         
-        /* // doing things with mousebutton click:
-        if (_MOUSEBUTTON) {
-            slog("Mouse click detected");            
+        // doing things with mousebutton click:
+        if (_MOUSEBUTTON && !_START_SCREEN && !_EDITING) {
+            slog("Mouse click detected. Raising EXP");
 
-        }*/
+            player_increase_EXP(100);
+        }
         
         // Edit mode
         if (_EDITING && content_success) {
             if (!_contentStarted) {
                 // initialize it again if need be
                 content_success = content_editor_initialize("config/cont_ed_init.cfg");
+                if (content_success) {
+                    _EDITING = 1;
+                }
             }
             //else {
                 //slog("Content editor already initialized. Not initalizing it again");
@@ -321,6 +330,12 @@ int main(int argc,char *argv[])
                 //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0)); // example starter code
             //Draw the window all the time
             window_draw(window_get_active());
+
+            //draw the mission text on top of it
+            /*if (_drawMission) {
+                window_draw();
+            }*/
+
                 
             if(!_START_SCREEN && !_EDITING){
                 

@@ -330,13 +330,14 @@ World* world_load(const char* filename) {
 
 	slog("Initializing my Obstacles");
 	obstacles_initialize();
-	/*
+	
 	//For obstacle list:
 	int obstCount;
 	SJson* obstList, * obsty;
 	const char* obst_name = NULL;
 	Entity* obst = NULL;
 	GFC_Vector4D tempobst = {0};
+	GFC_Vector4D tempobstrotation = { 0 };
 	GFC_Vector4D default_pos_obst = { 0 };
 
 	world->obstacle_list = gfc_list_new();
@@ -368,6 +369,11 @@ World* world_load(const char* filename) {
 				//Spawn in the entity.  THIS adds them into the Entity Manager
 				obst = spawn_entity(obst_name, default_pos_obst);
 				if (obst) {
+					sj_object_get_vector4d(obsty, "rotation", &tempobstrotation);
+					if (tempobstrotation.w > 0.2) {
+						slog("Rotation override for the obstacle");
+						gfc_vector3d_copy(obst->rotation, tempobstrotation);
+					}
 					//slog("Spawning and appending entity %s to the list. With position x at: %f", ent->name,default_pos_obst.x); //Jlog
 					gfc_list_append(world->obstacle_list, obst); //yeah,  I nearly appended just the names, but I suppose it's easier to appent the Entity object itself
 				}
@@ -378,7 +384,7 @@ World* world_load(const char* filename) {
 		}
 		slog("World's obstacle list should be: %i long", gfc_list_get_count(world->obstacle_list));
 	}
-	*/
+	
 
 	/*
 	space = space_new();
@@ -416,8 +422,8 @@ World* world_load(const char* filename) {
 	}
 	*/
 	// ==================   ENTITY LIST
-	//slog("Initializing my Projectiles");
-	//projectiles_initialize();
+	slog("Initializing my Projectiles");
+	projectiles_initialize();
 
 	world->entity_list = gfc_list_new();
 	if (!world->entity_list) {
@@ -456,6 +462,8 @@ World* world_load(const char* filename) {
 
 			//else { slog("Enty index #%i not found. Not spawning", i); }
 		}
+		
+		projectile_entity_add_to_world(world);
 		slog("World's entity list should be: %i long", gfc_list_get_count(world->entity_list));
 	}
 	

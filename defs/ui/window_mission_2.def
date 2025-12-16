@@ -1,0 +1,16 @@
+{
+  "window_name": "Mission two",
+
+  "labels": [
+    {
+      "name": "Mission 2 Title",
+      "text": "Mission: Avoid all the mines",
+      "tag": "dialogue",
+      "font_size": 2,
+      "color": [ 255, 255, 255, 255 ],
+      "position": [ 400, 100 ]
+    }
+
+  ]
+
+}

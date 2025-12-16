@@ -170,13 +170,54 @@
     {
       "name": "Pick Ring",
       "sprite": "images/ui/content_editor/content_item_ring.png",
-      "button_position": [ 100, 600 ],
+      "button_position": [ 80, 600 ],
       "sprite_size": [ 57, 54 ],
       "spriteFPL": 2,
       "bounds": [ -24, -27, 45, 54 ],
       "action": "pick",
       "obstacle": "ring"
     },
+    {
+      "name": "Pick Tunnel",
+      "sprite": "images/ui/content_editor/content_item_tunnel.png",
+      "button_position": [ 140, 600 ],
+      "sprite_size": [ 57, 54 ],
+      "spriteFPL": 2,
+      "bounds": [ -24, -27, 45, 54 ],
+      "action": "pick",
+      "obstacle": "tunnel"
+    },
+    {
+      "name": "Pick Air Mine",
+      "sprite": "images/ui/content_editor/content_item_air_mine.png",
+      "button_position": [ 200, 600 ],
+      "sprite_size": [ 57, 54 ],
+      "spriteFPL": 2,
+      "bounds": [ -24, -27, 45, 54 ],
+      "action": "pick",
+      "obstacle": "air_mine"
+    },
+    {
+      "name": "Pick Pillar",
+      "sprite": "images/ui/content_editor/content_item_pillar.png",
+      "button_position": [ 260, 600 ],
+      "sprite_size": [ 57, 54 ],
+      "spriteFPL": 2,
+      "bounds": [ -24, -27, 45, 54 ],
+      "action": "pick",
+      "obstacle": "pillar"
+    },
+    {
+      "name": "Pick End Point",
+      "sprite": "images/ui/content_editor/content_item_end_point.png",
+      "button_position": [ 320, 600 ],
+      "sprite_size": [ 57, 54 ],
+      "spriteFPL": 2,
+      "bounds": [ -24, -27, 45, 54 ],
+      "action": "pick",
+      "obstacle": "endPoint"
+    },
+
     {
       "name": "Place Button",
       "sprite": "images/ui/content_editor/place_button.png",

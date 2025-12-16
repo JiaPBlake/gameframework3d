@@ -1,0 +1,16 @@
+{
+  "window_name": "Mission one",
+
+  "labels": [
+    {
+      "name": "Mission 1 Title",
+      "text": "Mission: Pass through the rings",
+      "tag": "dialogue",
+      "font_size": 2,
+      "color": [ 255, 255, 255, 255 ],
+      "position": [ 400, 100 ]
+    }
+
+  ]
+
+}

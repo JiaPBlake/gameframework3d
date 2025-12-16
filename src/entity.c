@@ -55,7 +55,7 @@ Entity* entity_new() {
 
 void entity_free(Entity* ent) {
 	if (!ent) return;
-	slog("Entity '%s's position: x:%f, y:%f, z:%f", ent->name, ent->position.x, ent->position.y, ent->position.z);
+	//slog("Entity '%s's position: x:%f, y:%f, z:%f", ent->name, ent->position.x, ent->position.y, ent->position.z);
 	//PLEASE be sure to comment out these slog statements once I start making a bunch of projectiles,, LOL
 	if (ent->name) slog("Entity with name: '%s' is about to be freed", ent->name); 
 	if (ent->data_free) ent->data_free(ent);  //IF I have a free function (for my internal data).
@@ -404,11 +404,11 @@ void entity_stay_in_world_bounds(Entity* ent) {
 
 	if ((ent->position.x - ent->bounds.x )> -world->worldBounds.x) {
 		ent->position.x = -world->worldBounds.x + ent->bounds.x;
-		slog("STOP RIGHT THERE CRIMINAL SCUM");
+		//slog("STOP RIGHT THERE CRIMINAL SCUM"); //Jlog
 	}
 	if ((ent->position.x + ent->bounds.x ) < world->worldBounds.x) {
 		ent->position.x = world->worldBounds.x - ent->bounds.x;
-		slog("STOP RIGHT THERE CRIMINAL SCUM!");
+		//slog("STOP RIGHT THERE CRIMINAL SCUM!"); //Jlog
 	}
 	if ((ent->position.y - ent->bounds.y) > -world->worldBounds.y) {
 		ent->position.y = -world->worldBounds.y + ent->bounds.y;
@@ -422,7 +422,6 @@ void entity_stay_in_world_bounds(Entity* ent) {
 	if ((ent->position.z + ent->bounds.z) < world->worldBounds.z) {
 		ent->position.z = world->worldBounds.z - ent->bounds.z;
 	}
-	if(ent->position.z > 300) slog("MUCH too high...");
 	
 }
 

@@ -20,6 +20,13 @@ typedef enum {
 void projectiles_initialize();
 
 /**
+ * @brief: Add the static refences for the 3 different types of projectiles in the game
+ * (so they can be drawn by world_draw)
+ * @param: world - poiner to the world whose entlist you want to add them to
+*/
+void projectile_entity_add_to_world(World* world);
+
+/**
  * @brief: Create a new projectile, with a reference to the Entity who fired it
  *			- it will be configured by copying
  * @param: parent - pointer to the entity that is firing/creating this projectile

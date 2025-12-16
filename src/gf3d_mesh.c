@@ -355,10 +355,10 @@ void gf3d_mesh_free(Mesh* mesh) {
     MeshPrimitive *prim;
 
     mesh->_refCount--;
-    slog("The refcount has been drecreased. it is now: %i", mesh->_refCount); //Jlog
-    if (mesh->filename) {
-        slog("That ^ was mesh filename '%s' btw", mesh->filename);
-    }
+    //slog("The refcount has been drecreased. it is now: %i", mesh->_refCount); //Jlog
+    //if (mesh->filename) {
+        //slog("That ^ was mesh filename '%s' btw", mesh->filename);
+    //}
     if (mesh->_refCount > 0) {
         return; // don't free it yet if I still have references to it
     }
@@ -412,7 +412,7 @@ Mesh* gf3d_mesh_load_obj(const char* filename) {
     // I believe this is now properly implemented (after freaking out for 30 minutes in class over why the pointers were crashing upon being freed. it's because EVERYONE uses notAgu !
     mesh = gf3d_mesh_get_by_filename(filename);
     if (mesh) { 
-        slog("Mesh gotten by filename");
+        //slog("Mesh gotten by filename");
         return mesh;
     }
 

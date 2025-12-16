@@ -49,10 +49,21 @@ Uint8	_attacking = 0; //definitely gonna wanna make more than one of these  for 
 
 int		animation_flight_timer = 0;  //The cap that we reset timer to
 
+// ==========  ABILITIES & LEVELS
+
+Uint8 _unlockedSprinting = 0;
+
+Uint8 _unlockedShield = 0;
+Uint8 shieldUp = 0;
+int shieldDuration;
+int shieldDurationTimer = 0;
+int shieldCooldown;
+int shieldTimer = 0;
+//
+
 //This could also be an entity thing:
 int healthDecreaseCooldown = 20;
 int healthDecreaseTimer = 0;
-void player_take_damage(Entity* self, int damage);
 
 //if you want to make the player a global entity for other files to access
 Entity* thePlayer = NULL;
@@ -62,7 +73,7 @@ Entity* thePlayer = NULL;
 typedef struct {
 	Entity			*camera;  //Camera entity that will follow us around. In case I need to access it
 	GFC_Color		originalColor;
-	float			originalMaxSpeed;
+	float			originalMaxSpeed;  // for SPRINTING.   If I level up, this value should change too
 	Mesh			*mesh_original; // The original (T-posing) mesh of the dino
 	Mesh			*mesh_flying_wing_up; // The mesh to use when flying  (Wing up)
 	Mesh			*mesh_flying_wing_down; // The mesh to use when flying  (Wing down)
@@ -86,6 +97,13 @@ typedef struct {
 
 
 	float			radar_scale;  // The scale between my radar's Screen space and 3D World space
+
+
+	int				level_Exp; // every 100 we'll level up
+	int				level;		// my actual level  (Level 1, level 2, etc)
+
+	int				collissionTimer;
+	int				collissionCooldown;
 
 }PlayerEntityData;
 
@@ -280,7 +298,7 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	GFC_Vector3D fd = gfc_vector3d(0, 1, 0); // initialize it to be facing toward the screen.	
 	// but ACTUALLY USE my rotation, as defined in my config file to set it.  (incase I change my mind:)
 	gfc_vector3d_rotate_about_z(&fd, self->rotation.z); // Because I could initialize my player to have either  0* or 180* rottaion ABOUT z.. IN my config file.
-	slog("My player forward vector is: x: %f, y:%f, z:%f", gfc_vector3d_to_slog(fd)); //J log
+	//slog("My player forward vector is: x: %f, y:%f, z:%f", gfc_vector3d_to_slog(fd)); //J log
 
 	self->forward_direction = fd; // THIS value will be the one that changes every frame, so that my camera can access it
 
@@ -303,7 +321,7 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	
 		sj_object_get_int(json, "animation_flight_timer", &data->animation_flight_time);
 		animation_flight_timer = data->animation_flight_time;
-		slog("\n\nFlight time is set to: %i", data->animation_flight_time);
+		//slog("\n\nFlight time is set to: %i", data->animation_flight_time);
 
 		filename = sj_object_get_string(json, "mesh_fly_up");
 		if (filename) { //if it has a mesh
@@ -328,7 +346,18 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 		}
 	}
 
-	// =============================
+	
+	data->level = 1;
+	data->level_Exp = 0;
+	sj_object_get_int(json, "collission_cooldown", &data->collissionCooldown);
+	
+	sj_object_get_int(json, "shield_duration", &shieldDuration);
+	sj_object_get_int(json, "shield_cooldown", &shieldCooldown);
+	shieldTimer = shieldCooldown;
+	shieldUp = 0;
+
+
+	// =============================  Save original values into data
 
 	data->originalColor = self->color;
 	data->originalMaxSpeed = self->maxSpeed;
@@ -569,6 +598,55 @@ GFC_Vector3D player_get_up_vector(GFC_Vector3D* out) {
 	return thePlayer->up_direction;
 }
 
+void player_increase_EXP(int exp) {
+	if (!thePlayer || (!thePlayer->data)) return;
+	PlayerEntityData* data;
+	data = thePlayer->data;
+
+	data->level_Exp += exp;
+	slog("Exp increased by %i",exp);
+	if (data->level_Exp > 100 * data->level*0.5) {
+		data->level++;
+		slog("Player leveled up! (Current EXP: %i)", data->level_Exp);
+	}
+
+	if (data->level > 1) {
+		if (!_unlockedSprinting) {
+			slog("You've unlocked sprinting!");
+			//set_mission_text("Mission: Pass through all the rings");
+		}
+		_unlockedSprinting = 1;
+	}
+
+	if (data->level > 2) {
+		if (!_unlockedShield) {
+			slog("You've unlocked a shield!");
+		}
+		_unlockedShield = 1;
+	}
+
+}
+
+int player_get_collission_timer() {
+	if (!thePlayer || (!thePlayer->data)) return;
+	PlayerEntityData* data;
+	data = thePlayer->data;
+
+	return data->collissionTimer;
+}
+
+void reset_player_collission_timer() {
+	if (!thePlayer || (!thePlayer->data)) return;
+	PlayerEntityData* data;
+	data = thePlayer->data;
+
+	data->collissionTimer = data->collissionCooldown;
+}
+
+
+int player_get_shield_status() {
+	return shieldUp;
+}
 
 void player_handle_obstacle_collission(Entity* self, Entity* other, ObstacleType type) {
 	if ((!self) || (!other) || (!type)) return;
@@ -610,6 +688,38 @@ void player_think(Entity* self) {
 		_dead = 1;
 	}
 
+
+	if (_unlockedSprinting) {
+		if (gfc_input_command_down("sprint")) {
+			self->maxSpeed = self->maxSpeed * 3;
+		}
+		else {
+			self->maxSpeed = data->originalMaxSpeed;
+		}
+	}
+
+	if (_unlockedShield) {
+		// if the cooldown timer lets me:
+		if ( (shieldTimer <= 0) && gfc_input_command_down("shield")) {
+			slog("activating shield");
+			shieldUp = 1;
+			shieldTimer = shieldCooldown; //reset the cooldown
+		}
+		// if I have my shield up,  the shield duration should go down
+		if (shieldUp) {
+			shieldDurationTimer--;
+			if (shieldDurationTimer <= 0) {
+				slog("Your shield expired!");
+
+				shieldUp = 0;
+
+				shieldDurationTimer = shieldDuration; //reset the duration timer
+			}
+
+		}
+	}
+
+
 	if (gfc_input_command_down("walkforward")) {  //World Forward = +Y  Camera Forward is facing -Y
 		self->acceleration_vector.y = -self->acceleration;
 		_moving = 1;
@@ -647,11 +757,6 @@ void player_think(Entity* self) {
 	else {
 		self->acceleration_vector.z = 0;
 	}
-
-
-	/*if (gfc_input_command_down("enter")) {
-		if(data) set_projectile_active(data->projectile, 1);
-	}*/
 
 
 
@@ -700,6 +805,7 @@ void player_think(Entity* self) {
 	Entity* other;
 	GFC_List* others;
 	int i, c; //i for iterating.   c for getting the  gfc_list_count(others);  so that we can iterate  i < c
+	data->collissionTimer--;
 
 	others = entity_collide_all(self);  //BE SURE TO DELETE THIS LIST ONCE WE'RE DONE WITH IT
 	if (others) { //if I'm colliding with ANYTHING:
@@ -720,11 +826,11 @@ void player_think(Entity* self) {
 			if (other->team & ETT_obstacles) {
 				ObstacleType type = OBT_None;
 				type = obstacle_get_type(other);
-				player_handle_obstacle_collission(self, other, type);
+				//player_handle_obstacle_collission(self, other, type);
 				// if I monster collides with me, I should take damage
 				if (other->collide_callback) {
 					//slog("Ring callback called");
-					//other->collide_callback(other);
+					other->collide_callback(other);
 					//player_point();
 				}
 				//slog("Colliding with %s", other->name);
@@ -732,10 +838,14 @@ void player_think(Entity* self) {
 		}
 	}
 	healthDecreaseTimer--;
+	if(!shieldUp) shieldTimer--;
+
 	gfc_list_delete(others);
 	//slog("collision list deleted");
 
-
+	if (data->collissionTimer <= 0) {
+		data->collissionTimer = data->collissionCooldown;
+	}
 
 	// ------------------------------------------ MOVES
 

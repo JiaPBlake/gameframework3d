@@ -1,5 +1,6 @@
 #include "simple_logger.h"
 
+#include "gfc_audio.h"
 
 #include "obstacles.h"
 
@@ -21,6 +22,7 @@ typedef struct {
 }ObstacleData;
 
 
+GFC_Sound* ring_sound;
 
 Entity* ring_obstacle = NULL;
 Entity* tunnel_obstacle = NULL;
@@ -29,13 +31,15 @@ Entity* pillar_obstacle = NULL;
 Entity* end_point_obstacle = NULL;
 
 Uint8	_obstInitialized = 0;
-
+int _collisionCooldown = 20; //20 frames
 
 // ======== Forward Declaration of functions
 
 void obstacle_data_free(Entity* self);
 void obstacles_clean();
 
+void ring_collide(Entity* self);
+void mine_collide(Entity* self);
 
 // ==============
 
@@ -67,14 +71,59 @@ void obstacles_clean() {
 		entity_free(end_point_obstacle);
 	}
 
+	if (ring_sound) {
+		gfc_sound_free(ring_sound);
+	}
+
 	_obstInitialized = 0;
 }
 
+// ==============  BEHAVIOR FUNCTIONS  (COLLISION)
+
+
 void ring_collide(Entity* self) {
 	if (!self) return;
-	//gfc_sound_play( , -1);   //play the sound and then disappear
+
+	gfc_sound_play(ring_sound, 0, 100, -1);//play the sound and then disappear
+	
+	player_increase_EXP(self->damage); // lol damage value
+
 	obstacle_copy_free(self);
 }
+
+void mine_collide(Entity* self) {
+	if (!self) return;
+
+	Entity* player = player_get_the();
+	if (!player) return;
+
+	// literally gonna kms I have no idea why this funciton breaks when called from here
+	int shield = player_get_shield_status();
+	if(!shield){
+		player_take_damage(player, self->damage);
+		obstacle_copy_free(self);
+	}
+
+}
+
+// since collide funcitons are called in think,  this SHOULD catch the timer..
+void pillar_collide(Entity* self) {
+	if (!self) return;
+
+	Entity* player = player_get_the;
+	if (!player) return;
+	int collission_cooldown = player_get_collission_timer();
+	
+	if(collission_cooldown <= 0) {
+		slog("PLAYER COLLIDED WITH PILLAR. STOP RIGHT THERE!!");
+		player_take_damage(player, self->damage);
+	}
+	else {
+
+	}
+}
+
+// ==============  CONFIGURE 
 
 void obstacle_configure_behavior_functions(Entity* self) {
 	ObstacleData* data;
@@ -87,7 +136,7 @@ void obstacle_configure_behavior_functions(Entity* self) {
 		slog("Ring obstacle found: %s. Setting Collide function", self->name); //Jlog
 		//self->think = obstacle_ring_think;
 		//self->update = obstacle_ring_update;
-		self->collide_callback = ring_collide/*obstacle_copy_free*/;
+		self->collide_callback = ring_collide;
 	}
 	else if (data->obstType & OBT_Tunnel) {
 		gfc_line_cpy(data->obstTypeString, "tunnel");
@@ -104,7 +153,7 @@ void obstacle_configure_behavior_functions(Entity* self) {
 
 		//self->think = obstacle_ring_thinkg;
 		//self->update = obstacle_straight_update;
-		self->collide_callback = obstacle_copy_free;
+		self->collide_callback = mine_collide;
 
 	}
 	else if (data->obstType & OBT_Pillar) {
@@ -181,6 +230,7 @@ void obstacles_initialize() {
 				gfc_vector3d_copy(data->originalVelocity, ring_obstacle->velocity);
 
 				slog("Configuring Ring Obstacle's data"); //J Log
+				gfc_line_cpy(data->obstTypeString, "ring");
 				sj_object_get_int(json, "TTL", &ttl);
 				data->ttl = ttl;
 				data->time = data->ttl;
@@ -199,6 +249,7 @@ void obstacles_initialize() {
 				}
 				else { slog("DID NOT MATCH THE 'TYPE' KEY FOR THE [Spike] PROJECTILE"); }
 				ring_obstacle->data = data; //(just in case)
+				ring_sound = gfc_sound_load("audio/dink.wav", 0.5, 2);
 			}
 		}
 		//slog("After initialization: Ring Obst has a position at:  x: %f, y: %f, z: %f", ring_obstacle->position.x, ring_obstacle->position.y, ring_obstacle->position.z); //Jlog
@@ -301,6 +352,7 @@ void obstacles_initialize() {
 				gfc_vector3d_copy(data->originalVelocity, air_mine_obstacle->velocity);
 
 				slog("Configuring Air Mine Obstacle's data"); //J Log
+				gfc_line_cpy(data->obstTypeString, "air_mine");
 				sj_object_get_int(json, "TTL", &ttl);
 				data->ttl = ttl;
 				data->time = data->ttl;
@@ -353,6 +405,7 @@ void obstacles_initialize() {
 				gfc_vector3d_copy(data->originalVelocity, pillar_obstacle->velocity);
 
 				slog("Configuring Pillar Obstacle's data"); //J Log
+				gfc_line_cpy(data->obstTypeString, "pillar");
 				sj_object_get_int(json, "TTL", &ttl);
 				data->ttl = ttl;
 				data->time = data->ttl;
@@ -444,8 +497,8 @@ void obstacles_initialize() {
 void obstacle_copy_free(Entity* self) {
 	// ONLY pass the inumerable copies of obstacles into this function.  The Global 3 will be deleted elsewhere
 	if (!self) return;
-	slog("Freeing obstacle copy");
-	if (self->name) slog("Obstacle, '%s', is about to be freed", self->name);
+	//slog("Freeing obstacle copy"); //Jlog
+	//if (self->name) slog("Obstacle, '%s', is about to be freed", self->name); //Jlog
 	if (self->data_free) self->data_free(self);  //IF I have a free function (for my internal data).
 
 	/*
@@ -457,7 +510,7 @@ void obstacle_copy_free(Entity* self) {
 	//free the ent itself
 	memset(self, 0, sizeof(Entity)); // really, THIS should set the inuse fla to 0.. but we'll see
 	self = NULL;
-	slog("Obstacle copy was freed");
+	//slog("Obstacle copy was freed"); //Jlog
 }
 
 
@@ -500,9 +553,11 @@ void obstacle_copy(Entity* self, Entity* obstcToCopy) {
 
 	self->mask = obstcToCopy->mask;
 
+
+	self->health = obstcToCopy->health;
+	self->damage = obstcToCopy->damage;
+
 	self->position = obstcToCopy->position;
-	slog("The ORIGINAL object has a position at:  x: %f, y: %f, z: %f", obstcToCopy->position.x, obstcToCopy->position.y, obstcToCopy->position.z);
-	slog("The configured object has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
 	self->rotation = obstcToCopy->rotation;
 	self->scale = obstcToCopy->scale;
 
@@ -608,8 +663,7 @@ Entity* obstacle_new_entity(int obstacle) {
 	else {
 		slog("\N WE ARE ABSOLUTELY FUCKED");
 	}
-	slog("The configured object has a position at:  x: %f, y: %f, z: %f", self->position.x, self->position.y, self->position.z);
-
+	
 	//Space & Bodies:  (COLLISION)
 	//space_add_body(get_the_space(), self->body);
 
@@ -649,7 +703,7 @@ Entity* obstacle_spawn(GFC_Vector4D position, const char* filename) {
 
 	//position override from the parameters:
 	if (position.w > 0) { //if position's w value is 0, don't override, just use the default one from the def file
-		slog("Position override for Obstacle %s.  Should be at position: x:%f, y:%f, z:%f", obst->name, gfc_vector3d_to_slog(position));
+		//slog("Position override for Obstacle %s.  Should be at position: x:%f, y:%f, z:%f", obst->name, gfc_vector3d_to_slog(position));
 		gfc_vector3d_copy(obst->position, gfc_vector4dxyz(position));
 	}
 	return obst;

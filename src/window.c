@@ -25,11 +25,16 @@ static UI_Window* nextWindow = NULL;		//'cause ideally  EACH window would have a
 extern Uint8 _START_SCREEN;
 extern Uint8 _EDITING;
 extern Uint8 _GAME_STARTED;
+extern Uint8 _drawWorld; //from content editor
 
 
 static SJson* _windowJson = NULL; //Global variable to store the entire JSon file 'moves.def'
 static SJson* _windowDefs = NULL; //Global variable to store the JSon list of 'windows':
 static int numWindows;
+
+Uint8	_drawMission = 0;
+int		missionTextTimer = 0;
+int		missionTextDuration = 150; //draw the mission forfor 150 frames
 
 void windows_close();
 
@@ -589,6 +594,7 @@ void start_game(UI_Button* self) {
 void open_content_editor(UI_Button* self) {
 	if (!self) return;
 	window_transition(self);
+	_drawWorld = 1;
 	_EDITING = 1;
 	_START_SCREEN = 0;
 }
@@ -667,7 +673,10 @@ void world_transition(World* old, const char* newWorld, GFC_Vector2D targetPlaye
 */
 
 void window_go_back() {
-	if (!previousWindow) { slog("No previous window. Cannot back out"); return; }
+	if (!previousWindow) { 
+		//slog("No previous window. Cannot back out");
+		return;
+	}
 	UI_Window* temp;
 	temp = activeWindow;
 	//slog("The CURRENT Window's name is: %s",temp->name);
@@ -799,6 +808,16 @@ if (button) {  //lmfao  just in case get_selected returns NULL.  Don't wanna cra
 */
 
 
+void display_mission(const char *screen_name) {
+	UI_Window* win = { 0 };
+	win = window_search_by_name(screen_name);
+	if (!win) {
+		slog("Mision window could not be found");
+		return;
+	}
+	_drawMission = 1;
+	missionTextTimer = missionTextDuration;
+}
 
 //====================		New !  For Battle:
 

@@ -25,6 +25,31 @@ Entity* player_get_the();
 
 
 /*
+ * @brief increase the player's EXP by an alloted amount
+ * @return: returns the timer's value
+*/
+void player_increase_EXP(int exp);
+
+/*
+ * @brief Get the current collission timer of the player
+ * @return: returns the timer's value
+*/
+int player_get_collission_timer();
+
+/*
+ * @brief reset the collission timer back to the cooldown (for Pillar obstacles)
+*/
+void reset_player_collission_timer();
+
+
+int player_get_shield_status();
+
+/*
+ * @brief cause damage to the player
+*/
+void player_take_damage(Entity* self, int damage);
+
+/*
  * @brief get the range of the data as defined by the player's data
  * @return 0 on error, otherwise: the scale at which the radar reflects world space.
 	Ex:  if an enemy is 10 units away from me in world space, and my radar_scale is 5, then they should be 2 units away from me in screen_space

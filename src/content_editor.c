@@ -148,9 +148,9 @@ int content_editor_initialize(const char *configFile) {
 	//obstacles_initialize();   //matter of fact..  don't even do this here.. I JUST implemented the flag to check, but just in case
 	// get a new reference to a Ring:
 	ringObstacle = obstacle_new_entity(OBT_Ring);
-	// *Don't add them to the world yet.  Only do that on PLACE
 
-	//air_mineObstacle = obstacle_new_entity(OBT_Air_Mine);
+	// *Don't add them to the world yet.  Only do that on PLACE
+	air_mineObstacle = obstacle_new_entity(OBT_Air_Mine);
 	
 	currentObstacle = ringObstacle;
 
@@ -164,7 +164,7 @@ int content_editor_initialize(const char *configFile) {
 			if (json) {
 				float speed;
 				sj_object_get_vector3d(json, "camera_position", &camera_position);
-				slog("\n\n set with param \n\n");
+				//slog("\n\n set with param \n\n");
 				sj_object_get_float(json, "camera_speed", &speed);
 				camera_set_speed(cam_ent, speed);
 
@@ -174,7 +174,7 @@ int content_editor_initialize(const char *configFile) {
 		else { //default values
 			camera_position = gfc_vector3d(worldToMake->worldBounds.x, -worldToMake->worldBounds.y, 50);
 			incrementValue = 1;
-			slog("\n\n AAAAAAAAAAAA \n\n");
+			//slog("\n\n AAAAAAAAAAAA \n\n");
 		}
 		sj_free(json);
 
@@ -216,8 +216,16 @@ void pick_obstacle(UI_Button* button) {
 		else {
 			slog("Current obstacle is already a ring");
 		}
+	}
 
-		// copy / paste for other obstacles
+	else if (gfc_strlcmp(obst_str, "air_mine") == 0) {
+		// if it's NOT currently a ring, set it to point TO the ring object
+		if (!(obstType & OBT_Air_Mine)) {
+			currentObstacle = air_mineObstacle;
+		}
+		else {
+			slog("Current obstacle is already an air mine");
+		}
 	}
 
 }
@@ -258,13 +266,13 @@ void change_parameter(UI_Button* button) {
 		if (button->actionType & BT_Increment) {
 			//increment position of the current Obstacle
 			if (button->value == 0) {
-				currentObstacle->rotation.x+= incrementValue;
+				currentObstacle->rotation.x += (incrementValue*GFC_DEGTORAD);
 			}
 			else if (button->value == 1) {
-				currentObstacle->rotation.y+= incrementValue;
+				currentObstacle->rotation.y += (incrementValue * GFC_DEGTORAD);
 			}
 			else if (button->value == 2) {
-				currentObstacle->rotation.z+= incrementValue;
+				currentObstacle->rotation.z += (incrementValue * GFC_DEGTORAD);
 			}
 		}
 		else if (button->actionType & BT_Decrement) {
@@ -299,6 +307,10 @@ void place_obstacle(UI_Button* button) {
 		currentObstacle = ringObstacle;
 	}
 
+	if (obstType & OBT_Air_Mine) {
+		air_mineObstacle = obstacle_new_entity(OBT_Air_Mine);
+		currentObstacle = air_mineObstacle;
+	}
 	// copy / paste for other obstacles
 
 }
@@ -343,6 +355,10 @@ void content_editor_think() {
 		return;
 	}
 	if(cam_ent->think) cam_ent->think(cam_ent);
+
+	if (!currentObstacle) {
+		currentObstacle = ringObstacle;
+	}
 
 	UI_Window *currentWin = NULL;
 

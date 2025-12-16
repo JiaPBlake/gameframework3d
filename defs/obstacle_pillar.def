@@ -1,0 +1,28 @@
+{
+	"name": "obstacle_pillar",
+	"mesh": "models/Pillar/Pillar.obj",
+	"texture": "models/Pillar/Marble_text.png",
+	"origin": [ 0, 0, 0 ],
+	"boundingBox": {
+		"m": [ -1, -1, -9 ],
+		"s": [ 2, 2, 18 ]
+	},
+	"color": [ 255, 255, 255, 255 ],
+	"type": "pillar",
+	"mask": "Monster",
+
+	"spawn_position": [ 0, 0, 0 ],
+	"spawn_rotation": [ 0, 0, 0 ],
+	"spawn_scale": [ 1, 1, 1 ],
+
+	"health": 5,
+	"damage": 20,
+	"range": 5,
+	"max_speed": 1,
+	"min_speed": 0,
+	"velocity": [ 0, 0, 0 ],
+	"max_downward_acceleration": 2,
+	"acceleration factor": 10,
+	"acceleration": 0,
+	"acceleration_vector": [ 0, 0, 0 ]
+}

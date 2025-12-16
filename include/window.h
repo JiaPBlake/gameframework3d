@@ -187,6 +187,8 @@ void button_perform_action(int selected, UI_Window* win);
 UI_Element* get_button_overlap(GFC_Vector2D point);
 
 
+void display_mission(const char* screen_name);
+
 
 void window_draw(UI_Window* window);
 

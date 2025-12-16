@@ -18,7 +18,7 @@
     {
       "name": "Start Button",
       "sprite": "images/ui/start_button.png",
-      "button_position": [ 320, 370 ],
+      "button_position": [ 320, 470 ],
       "sprite_size": [ 330, 166 ],
       "spriteFPL": 2,
       "bounds": [ -165, -83, 330, 166 ],
