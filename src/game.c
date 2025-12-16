@@ -55,6 +55,7 @@ int mouseClickTimer = 0; //10 frames
 Uint8 _START_SCREEN = 0;
 Uint8 _EDITING = 0;
 Uint8 _GAME_STARTED;
+extern Uint8 _contentStarted; //from content editor
 
 void exitGame()
 {
@@ -193,7 +194,7 @@ int main(int argc,char *argv[])
 
 
     int content_success = 0;
-    content_success = content_editor_initialize();
+    content_success = content_editor_initialize("config/cont_ed_init.cfg");
 
     UI_Element* buttonPressed = {0};
     UI_Window* window;
@@ -215,20 +216,31 @@ int main(int argc,char *argv[])
         _MOUSEBUTTON = gf2d_mouse_button_pressed(0); // 0 to specify I'm talking about the left mouse button
         gf2d_font_update();
         
+        /* // doing things with mousebutton click:
         if (_MOUSEBUTTON) {
             slog("Mouse click detected");            
 
-        }
+        }*/
         
+        // Edit mode
         if (_EDITING && content_success) {
+            if (!_contentStarted) {
+                // initialize it again if need be
+                content_success = content_editor_initialize("config/cont_ed_init.cfg");
+            }
+            //else {
+                //slog("Content editor already initialized. Not initalizing it again");
+            //}
+            content_editor_think();
             content_editor_update();
         }
 
 
-        //world updates
+//world updates
         //theta += 0.01;
         //gfc_matrix4_rotate_z(dinoM, id, theta);
         
+    // Start Screen
         if (_START_SCREEN && !_EDITING) {
             gameStartWindow = window_search_by_name("Start Screen");
             window_set_active(gameStartWindow);
@@ -244,26 +256,43 @@ int main(int argc,char *argv[])
             }
         }
         if (_GAME_STARTED) {
+            content_editor_close();
             window = window_search_by_name("Flight UI");
             window_set_active(window); // even if this fails for some reason, still let me play the game
             _GAME_STARTED = 0;
             _START_SCREEN = 0;
             _EDITING = 0;
+            _contentStarted = 0;
         }
 
-        if(!_START_SCREEN && !_EDITING) {
-            //put ent think and ent update in here
-            entity_system_think_all();
-            //space_update();
-            entity_system_update_all();
-            entity_update_radar();      //updates the screen positions of all entities in range of me
+        if(!_START_SCREEN) {
+        // Not editing
+            if(!_EDITING){
+                //put ent think and ent update in here
+                entity_system_think_all();
+                //space_update();
+                entity_system_update_all();
+                entity_update_radar();      //updates the screen positions of all entities in range of me
 
 
-            //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
-            //slog("Contact at a y value of: %f",contact.y);
-            //camera updaes
-            //gf3d_camera_update_view();
-            gf3d_camera_update_view_q(); //good lord PLEASE don't break
+                //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
+                //slog("Contact at a y value of: %f",contact.y);
+                //camera updaes
+                //gf3d_camera_update_view();
+                gf3d_camera_update_view_q(); //good lord PLEASE don't break
+
+        // Pause the game -- goes back to Start Screen
+                if (gfc_input_command_down("cancel")) {  //World Forward = +Y  Camera Forward is facing -Y
+                    gameStartWindow = window_search_by_name("Start Screen");
+                    window_set_active(gameStartWindow);
+                    _START_SCREEN = 1;
+                }
+
+            }
+        // Editing - Camera updates
+            else {
+                gf3d_camera_update_view();
+            }
         }
 
 
@@ -272,15 +301,21 @@ int main(int argc,char *argv[])
 
 
         //3D draws
-            if(!_START_SCREEN && !_EDITING){
-                gf3d_mesh_sky_draw(skyBoxMesh, id, GFC_COLOR_WHITE, texture);
-                //world after the sky, before the entities.  But it doesn't really matter because the pipelines are submitted in the correct order
-                world_draw(world, lightPos, GFC_COLOR_RED);
+            if(!_START_SCREEN){
+                if (_EDITING && content_success) {
+                    content_editor_draw();
+                }
+                // if !_EDITING:
+                else {
+                    gf3d_mesh_sky_draw(skyBoxMesh, id, GFC_COLOR_WHITE, texture);
+                    //world after the sky, before the entities.  But it doesn't really matter because the pipelines are submitted in the correct order
+                    world_draw(world, lightPos, GFC_COLOR_RED);
 
-                //gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED); // for drawing the very first test mesh we made
+                    //gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED); // for drawing the very first test mesh we made
 
 
-                //entity_system_draw_all(lightPos, GFC_COLOR_WHITE);  // no longer drawing ALL entities in the list, because of the way I've done obstacles. Now, I draw the world's entities when I draw the world
+                    //entity_system_draw_all(lightPos, GFC_COLOR_WHITE);  // no longer drawing ALL entities in the list, because of the way I've done obstacles. Now, I draw the world's entities when I draw the world
+                }
             }
         //2D draws       
                 //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0)); // example starter code

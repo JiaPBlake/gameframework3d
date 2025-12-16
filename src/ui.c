@@ -204,11 +204,11 @@ int button_get_type(const char* action) {
 		return BT_Decrement;
 	}
 	if (gfc_strlcmp(action, "startGame") == 0) {
-		slog("Start Game button found.");
+		//slog("Start Game button found.");
 		return BT_StartGame;
 	}
 	if (gfc_strlcmp(action, "contentEdit") == 0) {
-		slog("Edit Game button found.");
+		//slog("Edit Game button found.");
 		return BT_EditGame;
 	}
 
@@ -279,14 +279,18 @@ void button_configure(UI_Button* self, SJson* json) {
 
 	}
 	if (self->actionType & BT_CloseWindow) {
-		if (self->sprite) {
-			slog("Button with sprite filename '%s' should CLOSE a window", self->sprite->filename);
+		if (self->parameter == 2) {
+			button_new_window = sj_object_get_string(json, "nextWindow");
+			gfc_line_cpy(self->windowToOpen, button_new_window);
 		}
+		//if (self->sprite) {
+			//slog("Button with sprite filename '%s' should CLOSE a window", self->sprite->filename);
+		//}
 	}
 	if (self->actionType & BT_EditGame) {
-		if (self->sprite) {
-			slog("Button with sprite filename '%s' should OPEN CONTENT EDITOR", self->sprite->filename);
-		}
+		//if (self->sprite) {
+			//slog("Button with sprite filename '%s' should OPEN CONTENT EDITOR", self->sprite->filename);
+		//}
 		button_new_window = sj_object_get_string(json, "nextWindow");
 		gfc_line_cpy(self->windowToOpen, button_new_window);
 	}

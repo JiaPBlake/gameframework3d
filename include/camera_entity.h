@@ -2,6 +2,7 @@
 #define __CAMERA_ENTITY_H__
 
 #include "entity.h"
+#include "gf3d_camera.h"
 
 /**    Depreciated
  * @brief Spawn a moveable camera entity
@@ -30,5 +31,14 @@ GFC_Vector3D get_camera_forward(Entity* camera);
  * @param camera - pointer to the camera_entity
  */
 Quaternion get_camera_quaternion_struct(Entity* camera);
+
+
+void camera_set_speed(Entity* self, float speed);
+
+// So that content_editor can access them
+void camera_entity_think(Entity* self);
+void camera_entity_update(Entity* self);
+
+
 
 #endif

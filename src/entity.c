@@ -77,6 +77,33 @@ void entity_free(Entity* ent) {
 	slog("Entity freed");
 }
 
+void entity_free_all_in_world(World* world) {
+	if (!world) return;
+	
+	int i, c;
+	Entity* ent = { 0 };
+	if (world->entity_list) {
+		c = gfc_list_count(world->entity_list);
+		for (i = 0; i < c; i++) {
+			ent = gfc_list_get_nth(world->entity_list, i);
+			if (ent->_inuse) {
+				entity_free(ent);
+			}
+		}
+	}
+
+	if (world->obstacle_list) {
+		c = gfc_list_count(world->obstacle_list);
+		for (i = 0; i < c; i++) {
+			ent = gfc_list_get_nth(world->obstacle_list, i);
+			if (!ent->_inuse) continue;
+			if (ent->_inuse) {
+				entity_free(ent);
+			}
+		}
+	}
+}
+
 void entity_system_close() {
 	slog("Cleaning up the entity system");
 	int i;
@@ -172,10 +199,10 @@ void entity_configure(Entity* self, SJson* json) {
 	sj_object_get_int(json, "damage", &self->damage);
 
 	const char* filename = NULL;
-	slog("Trying to grab mesh for entity: %s",self->name);
+	//slog("Trying to grab mesh for entity: %s",self->name);
 	filename = sj_object_get_string(json, "mesh");
 	if (filename) { //if it has a mesh
-		slog("Mesh filename is: %s", filename);
+		//slog("Mesh filename is: %s", filename);
 		self->mesh = gf3d_mesh_load_obj(filename);
 		if (!self->mesh) { slog("Mesh did not load for Entity %s from obj file: %s", self->name, filename); }
 	

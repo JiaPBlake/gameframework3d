@@ -1,27 +1,37 @@
 #include "simple_logger.h"
 
+#include "gfc_input.h"
 #include "gf2d_mouse.h"
+#include "camera_entity.h"
+
 
 #include "content_editor.h" // world includes window thank goodness
 
 
 extern Uint8 _MOUSEBUTTON;
 
+Uint8 _contentStarted;
+
 char* filename;
 
+Entity* cam_ent;
+GFC_Vector3D camera_position;
+float camera_speed;
+
+Uint8 _drawWorld;
 World *worldToMake; //singleton value; as a player can only work on one world at a time.
 //(Its configuration can be SAVED to different json files... but the world itself as it exists in memory need only be 1 world)
 
 Entity* currentObstacle;
 
 
-void content_editor_close();
+void content_editor_destroy();
 // ======== Forward declaration of local functions ^^
 
 
 // RASSSSSS  BECAUSE keep in mind, my worlds are not managed by anything!!! I don't have a masterlist!!
 	// :/// that's giving me anxiety .  I'ma do that rn
-void content_editor_close() {
+void content_editor_destroy() {
 	if (worldToMake) {
 		slog("Freeing content editor's world");
 		world_free(worldToMake);
@@ -31,12 +41,18 @@ void content_editor_close() {
 	}
 }
 
-
+void content_editor_close() {
+	
+	entity_free_all_in_world(worldToMake);
+	_contentStarted = 0;
+	cam_ent->think = NULL;
+	cam_ent->update = NULL;
+}
 
 //  ** I also need to INITIALIZE a global obstacle :/
 
 // int for a success status of 1	should really be called "_start"..?  ig?
-int content_editor_initialize() {
+int content_editor_initialize(const char *configFile) {
 	
 	UI_Window* window = {0};
 	window = window_search_by_name("Content Editor");
@@ -56,17 +72,27 @@ int content_editor_initialize() {
 		if (!elem) continue;
 
 		button = &elem->ui.button;
-		button->action = change_parameter;
+		if(button->actionType & BT_Increment || button->actionType & BT_Decrement) {
+			button->action = change_parameter;
+		}
+		if (button->actionType & BT_CloseWindow) {
+			// Nahh nvm.. I'm not gonna make any buttons be responsible for close()ing... just do that in game.c
 
+			// Save button
+			if (button->parameter == 2) {
+				button->action = window_transition; //Save button should ALWAYS open new window
+			}
+		}
 	}
 
 	
-	worldToMake = world_new();
+	if(!worldToMake) worldToMake = world_new();
 	if (!worldToMake) {
 		slog("Could not create a new world. Cannot edit content");
 		return 0;
 	}
 	worldToMake->space = NULL;
+	worldToMake->radar_list_count = 0; //unnecessary value tbh
 
 	// Look into appending a number to the end of this name for the sake of save slots
 	gfc_line_cpy(worldToMake->name, "New World");
@@ -87,29 +113,50 @@ int content_editor_initialize() {
 
 	worldToMake->lightColor = GFC_COLOR_WHITE;
 
-	/*
-	// and just set the position to like 30 units above the origin ig
-	GFC_Vector3D		lightPos;
-	
+	worldToMake->lightPos = gfc_vector3d(0,0, 30);
+
+	// (Do not bother making an entity_list)
+
+	// Make a new list so we may add obstacles to it whenever the player Place's them
+	worldToMake->obstacle_list = gfc_list_new();
+
+	// ========== OBSTACLE
+	//obstacles_initialize();
+	//currentObstacle = obstacle_new_entity(OBT_Ring);
 
 
-	// oh fuck me.  entity list NEEDS to have a player, at least.  yeahh yeah just the player :/  no monsters
-		// consider this a free roaming obstacle course-maker! :D
-	GFC_List* entity_list; //*<List of entities to be contained in our world/
-	
-	// I'm not in charge of initalizing this-  well.  it's initialized in the header file... ALL worlds have this max amount of blips
-	GFC_Vector3D		radar_list[MAX_RADAR_BLIPS];
-	
-	
-	int					radar_list_count;
-	worldToMake->radar_list_count = 0;
+	// ======== CAMERA
+	if(!cam_ent){
+		cam_ent = camera_entity_spawn(NULL, "defs/camera_entity.def");
+		SJson* json = NULL;
+		if(configFile){
+			json = sj_load(configFile);
+			if (json) {
+				float speed;
+				sj_object_get_vector3d(json, "camera_position", &camera_position);
+				slog("\n\n set with param \n\n");
+				sj_object_get_float(json, "camera_speed", &speed);
+				camera_set_speed(cam_ent, speed);
+			}
+		}
+		else { //default values
+			camera_position = gfc_vector3d(worldToMake->worldBounds.x, -worldToMake->worldBounds.y, 50);
+			slog("\n\n AAAAAAAAAAAA \n\n");
+		}
+		sj_free(json);
 
+	}
+	else {
+		slog("Camera entity already made for content editor");
+	}
+	cam_ent->think = camera_entity_think;
+	cam_ent->update = camera_entity_update;
+	gf3d_camera_look_at(gfc_vector3d(0, 0, 10), &camera_position);
 
+	_drawWorld = 1;
+	_contentStarted = 1;
 
-	// this is the one that'll change the most.  don't even initalie it
-	GFC_List* obstacle_list; //*<List of objects to be contained in our world/
-	*/
-	atexit(content_editor_close);
+	atexit(content_editor_destroy);
 	return 1;
 }
 
@@ -180,12 +227,38 @@ int is_cursor_overlapping() {
 }
 
 void content_editor_think() {
+	if (!cam_ent) {
+		slog("ERROR (T): NO CAMERA");
+		return;
+	}
+	if(cam_ent->think) cam_ent->think(cam_ent);
+
+	UI_Window *currentWin = NULL;
+
+	if (gfc_input_command_down("cancel")) {  //World Forward = +Y  Camera Forward is facing -Y
+		window_go_back();
+		currentWin = window_get_active();
+		// If I just escaped to the main menu, don't draw the world
+		if (gfc_strlcmp(currentWin->name, "Start Screen") == 0) {
+			_drawWorld = 0;
+			//_contentStarted = 0;  // don't set this here... it'd be easier to ONLY turn this flag off
+				//once the game has ACTUALLY started
+		}
+	}
+
 
 }
 
 // need constant access to the mouse state
 void content_editor_update() {
 	UI_Element* buttonPressed = { 0 };
+
+	if (!cam_ent) {
+		slog("ERROR (U): NO CAMERA");
+		return;
+	}
+	if (cam_ent->update) cam_ent->update(cam_ent);
+
 
 	if (_MOUSEBUTTON) {
 		buttonPressed = get_button_overlap(gf2d_mouse_get_position());
@@ -197,6 +270,22 @@ void content_editor_update() {
 				buttonPressed->ui.button.action(&buttonPressed->ui.button);
 			}
 		}
+	}
+
+}
+
+
+// Draw the world we're working on
+void content_editor_draw() {
+	if (!worldToMake) {
+		slog("Bro... :(");
+	}
+	if(_drawWorld){
+		world_draw(worldToMake, worldToMake->lightPos, worldToMake->lightColor);
+	}
+	// draw the current Obstacle,  AS WELL ASS  any of the world's current entities
+	if (!currentObstacle) {
+		//slog("Bro... :(");
 	}
 
 }

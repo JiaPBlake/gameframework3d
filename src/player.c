@@ -292,7 +292,6 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	}
 	//now initialize all the player data I need to.
 	sj_object_get_float(json, "radar_scale", &data->radar_scale);	//How fast I should turn
-	slog("Player's radar Scale is: %f", data->radar_scale);
 
 	// ======== Sequence of Meshes ==========
 	// I'm gonna use drawBuonds as a flag for whether I should even load up the anims.. because it takes a little bit lol

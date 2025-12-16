@@ -1,5 +1,6 @@
 {
 	"turn":0.05,
 	"followDistance":25,
-	"followHeight":5
+	"followHeight": 5,
+	"acceleration": 2
 }

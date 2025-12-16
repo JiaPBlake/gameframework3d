@@ -326,7 +326,7 @@ World* world_load(const char* filename) {
 	if (__DEBUG) slog("World with obj file name: %s should have been loaded", str);
 	
 	// =============
-	// Configuring Objects and whatnot
+	// Configuring Obstacles and whatnot
 
 	/*slog("Initializing my Obstacles");
 	obstacles_initialize();

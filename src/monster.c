@@ -151,7 +151,7 @@ Entity* monster_spawn(GFC_Vector4D position, const char* filename) {
 	self->update = monster_update_generic;
 	monster_configure(self, json);
 	self->team = ETT_monsters;
-	slog("Monster with name, '%s' fully configured", self->name);
+	//slog("Monster with name, '%s' fully configured", self->name); //Jlog
 	// Just in case this somehow either 1)  doesn't work to begin with,  or 2) gets messed up after Monster_configure ation
 	if (!data->playerRef) {
 		slog("PLAYER REFERENCE FOR THE MONSTER, '%s' COULD NOT BE FOUND", self->name);

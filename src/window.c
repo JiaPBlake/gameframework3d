@@ -458,13 +458,13 @@ void configure_all_windows() {
 		window = window_new();
 		windowDef = sj_array_get_nth(_windowDefs, i);  //for EVERY Object in the masterlist array:
 		filepath = sj_object_get_value_as_string(windowDef, "filepath"); //retrieve the filepath for that window
-		slog("filePath of the window is: %s",filepath);
+		//slog("filePath of the window is: %s",filepath);
 		window_configure_from_file(window, filepath);  //Sooo   my masterlist which is window_sub_system's window_system_list,  is getting allocated by window_Create,  and al lthose allocated spots are being filled in with relevant data
 		
 
 		//slog("Just configured the index i=%i 'th window. The name of this window's attack is: %s", i, window->name);
 	}
-	slog("Done configuring all windows\n");
+	slog("Done configuring all windows ======\n==============================");
 
 }
 
@@ -509,7 +509,7 @@ UI_Element* window_retrieve_element_by_name(const char* elementName, UI_Window* 
 	for (i = 0; i < c; i++) {
 		element = gfc_list_get_nth(win->element_list, i);
 		if (gfc_strlcmp(element->name, elementName) == 0) {
-			slog("Element with the name '%s' found!", elementName);
+			//slog("Element with the name '%s' found!", elementName);
 			return element;
 		}
 		else {
@@ -590,6 +590,7 @@ void open_content_editor(UI_Button* self) {
 	if (!self) return;
 	window_transition(self);
 	_EDITING = 1;
+	_START_SCREEN = 0;
 }
 
 void window_transition(UI_Button* self) {

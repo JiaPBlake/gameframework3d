@@ -4,14 +4,12 @@
 
 #include "gf2d_mouse.h"
 
-#include "gf3d_camera.h" //includes my Physics file
+
 #include "camera_entity.h"
 
+Uint8 _moving;
 
 void camera_entity_free(Entity* self);
-void camera_entity_think(Entity* self);
-void camera_entity_update(Entity* self);
-
 
 void camera_entity_think_fly(Entity* self);
 void camera_entity_update_fly(Entity* self);
@@ -23,6 +21,8 @@ typedef struct {
 	float followHeight;
 	float followDistance;
 	float angle;
+	float vangle; //for content editor
+	float speed;  //for content editor
 
 	float turn;  // For a data-driven turn value
 	//let's fucking go baby. realistic flying camera:
@@ -65,6 +65,14 @@ void camera_entity_free(Entity* self) {
 	self->data = NULL; //Set it to null incase we try to use it again. We don't want to accidentally access garbage data
 }
 
+
+void camera_set_speed(Entity* self, float speed) {
+	CameraEntityData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+
+	data->speed = speed;
+}
 
 /*
 
@@ -209,47 +217,110 @@ Entity* camera_entity_spawn(GFC_Vector3D position, GFC_Vector3D target) {
 
 void camera_entity_think(Entity* self) {
 	GFC_Vector3D dir = { 0 };
-	GFC_Vector3D offset_Behind = { 0 };
-	float look = 1;
-	float turn = 0.02;		//The rate at which I turn
 
 	CameraEntityData* data;
 	if ((!self) || (!self->data)) return;
 	data = self->data;
 
-	/*
-	* Moving this code to update
-	* 
-	offset_Behind = gfc_vector3d(0, 1, 0); //initialize to be in the +y direction (will not matter. Because we're rotating it all about the xy plane anyway)
+	self->acceleration_vector = gfc_vector3d(0, 0, 0);
+	_moving = 0;
+	if (gfc_input_command_down("walkforward")) {  //World Forward = +Y  Camera Forward is facing -Y
+		self->acceleration_vector.y = -self->acceleration;
+		_moving = 1;
+		//slog("Camera's acceleration vector now has values:\nx: %f, y: %f, z: %f", self->acceleration_vector.x, self->acceleration_vector.y, self->acceleration_vector.z);
+	}
+	else if (gfc_input_command_down("walkbackward")) { //wait no this checks out actually. I just happen to be LOOKING in the negative y direction.
 
-	gfc_vector3d_rotate_about_z(&offset_Behind, data->angle);
-	gfc_vector3d_scale(offset_Behind, offset_Behind, data->followDistance); //Scale the offset_Behind so it's followDistance AWAY from my entity
-	offset_Behind.z = data->followHeight;
-	gfc_vector3d_add(self->position, offset_Behind, data->target->position);
-	*/
+		self->acceleration_vector.y = self->acceleration;
+		_moving = 1;
+	}
+	else {
+		self->acceleration_vector.y = 0;
+	}
+	if (gfc_input_command_down("walkright")) {
+		self->acceleration_vector.x = -self->acceleration;
+		_moving = 1;
+	}
+	else if (gfc_input_command_down("walkleft")) {
+		self->acceleration_vector.x = self->acceleration;
+		_moving = 1;
+	}
+	else {
+		self->acceleration_vector.x = 0;
+	}
+
+	// This block, primarily, is the one that's going to change once I implement gravity  (WHICH IS DIFFERENT FOR FLYING VS NOT FLYING LMFAO)
+	if (gfc_input_command_down("jump")) {
+		self->acceleration_vector.z = self->acceleration;
+		_moving = 1;
+	}
+	else if (gfc_input_command_down("crouch")) {
+		self->acceleration_vector.z = -self->acceleration;
+		_moving = 1;
+	}
+	else {
+		self->acceleration_vector.z = 0;
+	}
+
+
+
+
 	//Lookies:
 	if (gfc_input_command_down("panleft")) {
-		data->angle -= turn;
+		data->angle += data->turn;
 	}
+	else if (gfc_input_command_down("panright")) {
+		data->angle -= data->turn;
+	}
+	gfc_angle_clamp_radians(&data->angle);
 
-	if (gfc_input_command_down("panright")) {
-		data->angle += turn;
-	}
-	//Up and down is inherently different; we don't wanna change our angle here.
 	if (gfc_input_command_down("panup")) {
-		data->followHeight += look;
+		data->vangle -= data->turn;
 	}
-	if (gfc_input_command_down("pandown")) {
-		data->followHeight -= look;
+	else if (gfc_input_command_down("pandown")) {
+		data->vangle += data->turn;
 	}
 
-	//gf3d_camera_look_at(data->target->position, &self->position);
+	gfc_angle_clamp_radians(&data->vangle);
 
 }
 
-// Actually follow the player (UPDATE my values) based on the values we set in think.
+// Being repurposed for the content editor
 void camera_entity_update(Entity* self) {
-	GFC_Vector3D offset_Behind = { 0 };
+	CameraEntityData* data;
+	if ((!self) || (!self->data)) return;
+	data = self->data;
+	
+	float speed = 0;
+	gfc_vector3d_add(self->velocity, self->velocity, self->acceleration_vector);
+	if(_moving)
+	//slog("Velocity is has values:\nx: %f, y: %f, z: %f", gfc_vector3d_to_slog(self->velocity));
+	speed = gfc_vector3d_magnitude(self->velocity); //.. fuck. Yeah there's no way to avoid doing square root here
+	if (speed > data->speed) {
+		speed = data->speed;
+	}
+	//if I'm not moving I want my velocity to slow down
+	if (!_moving) {
+		speed -= data->speed; // Change my speed so that eventually I get down to 0!! :D
+		if (speed < 0) speed = 0;
+	}
+
+	gfc_vector3d_normalize(&self->velocity);
+	gfc_vector3d_scale(self->velocity, self->velocity, speed);
+
+	gfc_vector3d_add(self->position, self->position, self->velocity);
+
+	//	==================== DIRECTION  =============
+	data->direction = gfc_vector3d(0, -1, 0);
+	gfc_vector3d_normalize(&data->direction);
+	gfc_vector3d_rotate_about_z(&data->direction, data->angle);
+	gfc_vector3d_rotate_about_x(&data->direction, data->vangle);
+
+	gfc_vector3d_add(data->direction, data->direction, self->position);
+	gf3d_camera_look_at(data->direction, &self->position);
+
+	/*  Very first funciton -- for player
+	GFC_Vector3D offset_Behind = {0};
 	CameraEntityData* data;
 	if ((!self) || (!self->data)) return;
 	data = self->data;
@@ -260,9 +331,8 @@ void camera_entity_update(Entity* self) {
 	gfc_vector3d_scale(offset_Behind, offset_Behind, data->followDistance); //Scale the offset_Behind so it's followDistance AWAY from my entity
 	offset_Behind.z = data->followHeight;
 	gfc_vector3d_add(self->position, offset_Behind, data->target->position);
-
 	gf3d_camera_look_at(data->target->position, &self->position); //nearly forgot this line when I moved the offset_Behind code from Think into Update lol
-
+	*/
 }
 
 
@@ -279,7 +349,12 @@ Entity* camera_entity_spawn(Entity *target, const char* defFile) {
 		slog("Cannot allocate Camera Entity Data. Not spawning");
 		return NULL;
 	}
-	gfc_line_cpy(self->name, "Camera_Entity");
+	if(target){
+		gfc_line_cpy(self->name, "Camera_Entity");
+	}
+	else {
+		gfc_line_cpy(self->name, "Content_Editor_Camera_Entity");
+	}
 	self->think = camera_entity_think_fly;
 	self->update = camera_entity_update_fly;
 	self->data_free = camera_entity_free;
@@ -295,22 +370,26 @@ Entity* camera_entity_spawn(Entity *target, const char* defFile) {
 		sj_object_get_float(json, "turn", &data->turn);
 		sj_object_get_float(json, "followDistance", &data->followDistance);
 		sj_object_get_float(json, "followHeight", &data->followHeight);
+		sj_object_get_float(json, "acceleration", &self->acceleration);
 	}
 	else { //default values
 		data->followDistance = 40;
 		data->followHeight = 15;
 	}
 	sj_free(json);
+	
+	if (data->target) {
+		self->position.y = data->target->position.y + data->followDistance;
+		self->position.z = data->followHeight;
+		//slog("My Camera Entity's Y position is: %f\nWhile my target, %s, Y position is: %f", self->position.y, target->name, data->target->position.y);
+
+		//Look in that direction:
+	
+		gf3d_camera_look_at(target->position, &self->position);
+
+		camera_ent_add_on_flying(self, data);
+	}
 	//set MY data  to be the CameraEntityData pointer
-	self->data = data;
-	self->position.y = data->target->position.y + data->followDistance;
-	self->position.z = data->followHeight;
-	//slog("My Camera Entity's Y position is: %f\nWhile my target, %s, Y position is: %f", self->position.y, target->name, data->target->position.y);
-
-	//Look in that direction:
-	gf3d_camera_look_at(target->position, &self->position);
-
-	camera_ent_add_on_flying(self, data);
 	self->data = data;
 	return self;
 }

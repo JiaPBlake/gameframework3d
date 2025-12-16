@@ -118,6 +118,12 @@ Entity* entity_new();
 */
 void entity_free(Entity* ent);
 
+/**
+ * @brief: free all entities in given world
+ * @param: world - pointer to the world whose entities (including obstacles) you want to free
+*/
+void entity_free_all_in_world(World* world);
+
 /** 
  * @brief: initializes the entity subsystem
  * @param: max_ents - how many entities to support "concurrently"

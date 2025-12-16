@@ -12,9 +12,13 @@
 //	OR !!  PROVIDE 3 save slots and just mfing click on them LOL
 
 // int for a success status of 1
-int content_editor_initialize();
+int content_editor_initialize(const char* configFile);
 
-
+/**
+ * @brief Close the content editor -- called when the player exits out to go back to the main menu
+ * @NOTE: NOT a function called axexit().  The function called atexit() has instead been named content_editor_destroy() - to clean the world and currentObstacle it was using
+*/
+void content_editor_close();
 
 /**
  * @brief The action function for the arrow buttons.  Will increment or decrement their respective parameter (supports Position or Rotation)
@@ -55,5 +59,9 @@ void content_editor_think();
 
 void content_editor_update();
 
+/**
+ * @brief Draw the things needed by the content editor (just called world_draw with the worldToMake)
+*/
+void content_editor_draw();
 
 #endif
