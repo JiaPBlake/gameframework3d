@@ -328,9 +328,9 @@ World* world_load(const char* filename) {
 	// =============
 	// Configuring Obstacles and whatnot
 
-	/*slog("Initializing my Obstacles");
+	slog("Initializing my Obstacles");
 	obstacles_initialize();
-
+	/*
 	//For obstacle list:
 	int obstCount;
 	SJson* obstList, * obsty;
@@ -591,80 +591,101 @@ void world_save(World* world, const char* filename) {
 
 	
 
-	// and then oh my fudge me I have to handle Objects
+	// and then oh my fudge me I have to handle Obstacle
+	if(world->obstacle_list) {
+		slog("World being saved HAS an obstacle list");
+		SJson* obstList;	// obstList  is the ARRAY.   and the array contains SJson  OBJECTS
+		obstList = sj_array_new();
+		if (!obstList) {
+			slog("ERROR (Obstacle List): Failed to make new 'obstList' json array");
+		}
+		else {
+			// the things I want to insert into the array are ENTIRE OBJECTS  (thankfully, I'm just defaulting to the player)
+			SJson* obsty = {0}; // object comprised of name, and default spawn position (4D!!)
+			GFC_TextLine obstType = {0};
+			Entity* obstacle = {0};
+
+			int i, c;
+			c = gfc_list_count(world->obstacle_list);
+			//for each one in my list:
+			for(i = 0; i<c; i++){
+				obsty = sj_object_new();
+
+				obstacle = gfc_list_get_nth(world->obstacle_list, i);
+
+				//insert the type of the obstacle as the first key
+				obstacle_get_type_string(obstacle, &obstType);
+				sj_object_insert(obsty, "type", sj_new_str(obstType));
+
+				//then, position
+				arrayForThings = sj_array_new(); // for position
+				sj_array_append(arrayForThings, sj_new_float(obstacle->position.x));
+				sj_array_append(arrayForThings, sj_new_float(obstacle->position.y));
+				sj_array_append(arrayForThings, sj_new_float(obstacle->position.z));
+				sj_array_append(arrayForThings, sj_new_int(1));	// obst_list position's .w coord is a flag for whether their pos should be overwritten
+
+				sj_object_insert(obsty, "position", arrayForThings);
+
+				// rotation:
+				arrayForThings = sj_array_new(); // reset the array
+				sj_array_append(arrayForThings, sj_new_float(obstacle->rotation.x));
+				sj_array_append(arrayForThings, sj_new_float(obstacle->rotation.y));
+				sj_array_append(arrayForThings, sj_new_float(obstacle->rotation.z));
+				sj_array_append(arrayForThings, sj_new_int(1));	// obst_list position's .w coord is a flag for whether their pos should be overwritten
+
+				sj_object_insert(obsty, "rotation", arrayForThings);
+
+				//and then default scale of 1,1,1
+				arrayForThings = sj_array_new(); // reset the array
+				sj_array_append(arrayForThings, sj_new_int(1));
+				sj_array_append(arrayForThings, sj_new_int(1));
+				sj_array_append(arrayForThings, sj_new_int(1));
+
+				sj_object_insert(obsty, "scale", arrayForThings);
 
 
-
-
-
-	
-	//Now parse it :)
-	/*
-
-	// =============
-	// Configuring Objects and whatnot
-
-	//slog("Initializing my Obstacles");
-	obstacles_initialize();
-	
-	//For obstacle list:
-	int obstCount;
-	SJson* obstList, * obsty;
-	const char* obst_name = NULL;
-	Entity* obst = NULL;
-	GFC_Vector4D tempobst = {0};
-	GFC_Vector4D default_pos_obst = { 0 };
-
-	world->obstacle_list = gfc_list_new();
-	if (!world->obstacle_list) {
-		slog("Object List could not be allocated for the World");
-	}
-	else {
-		obstList = sj_object_get_value(config, "obstacle_List"); //This is now a list/array of N objects
-		obstCount = sj_array_get_count(obstList);
-		slog("The number of obstacles that belong to this World's list is: %i", obstCount);	//Jlog
-
-		for (i = 0; i < obstCount; i++) {	//Use this list to Spawn the obstacles as they are read.
-			obsty = sj_array_get_nth(obstList, i); //obsty is now the JSon object that contains all the info about the onstacle.
-			//	That being said !!  The only info my WORLD needs to know about it   is it's name/type
-//SO THAT:  I can call  spawn_entity("player", default_pos_obst); :   meaning I want a type and its position OVERRIDE  if there is one..
-			if (obsty) {
-				obst_name = sj_object_get_string(obsty, "type");    //Get the type of the obstacle/JSon object
-				sj_object_get_vector4d(obsty, "position", &tempobst); //if the position argument does not exist, it doesn't change the values of default_pos at all
-				default_pos_obst.x = tempobst.x;
-				default_pos_obst.y = tempobst.y;
-				default_pos_obst.z = tempobst.z;
-				default_pos_obst.w = tempobst.w;
-				//Spawn the obstacle using its name in the Spawn list & its position in the World def file
-
-
-				//hmmmm  maybe I SHOULD make a list.  bit a List of 3D vectors.  so that I can also save the value AT that tile.  So I can make
-					//5 = Dragon spawn points.   6  = item spawn points.    7 =  Cave spawn points.  8 = NPCs. Saving those values as the 3d vector's .z value
-
-				//Spawn in the entity.  THIS adds them into the Entity Manager
-				obst = spawn_entity(obst_name, default_pos_obst);
-				if (obst) {
-					//slog("Spawning and appending entity %s to the list. With position x at: %f", ent->name,default_pos_obst.x); //Jlog
-					gfc_list_append(world->obstacle_list, obst); //yeah,  I nearly appended just the names, but I suppose it's easier to appent the Entity object itself
-				}
-				else { slog("ohhhh we didn't spawn the obstacle... Name retrieved by the SJon object is: %s", obst_name); }
+				sj_array_append(obstList, obsty); // add the entity (just Player) into my entity_list arrray
 			}
 
-			//else { slog("Enty index #%i not found. Not spawning", i); }
+			// insert the final array
+			sj_object_insert(config, "obstacle_List", obstList);
 		}
-		slog("World's obstacle list should be: %i long", gfc_list_get_count(world->obstacle_list));
-	}
 
-	*/
+	}
+	else {
+		slog("\n\n World being saved did NOT have an obstacle list \n");
+	}
 
 	//correct:
 	sj_object_insert(json, "world", config); //well I did it at the end when I first tested it, and it worked beautifully. so we're keeping it like this
 
-	slog("World Saved");
+	slog("World Info Recorded");
 	
 	sj_save(json, filename);
+	slog("World Saved");
 	sj_free(json);  //once it's saved as a def file.   Free the JSon object.  I don't need the json object	
 }
+
+
+
+
+void world_add_obstacle(World* world, void* obst) {
+	Entity* obstacle = { 0 };
+	obstacle = obst; //type cast it
+	
+	if ((!world) || (!obstacle)) {
+		slog("Either no valid world, or no valid obstacle. Not adding");
+		return;
+	}
+	if(world->obstacle_list){
+		if (obstacle->name) {
+			slog("The name of the obstacle I'm adding to the list is: '%s'", obstacle->name);
+		}
+		gfc_list_append(world->obstacle_list, obstacle);
+	}
+}
+
+
 
 // ============================= DRAW =================================
 

@@ -8,6 +8,7 @@
 typedef struct {
 	Entity*				playerRef;
 	ObstacleType		obstType;
+	GFC_TextLine			obstTypeString;
 
 	GFC_Vector3D		originalScale;
 	GFC_Vector3D		originalVelocity;
@@ -26,6 +27,8 @@ Entity* tunnel_obstacle = NULL;
 Entity* air_mine_obstacle = NULL;
 Entity* pillar_obstacle = NULL;
 Entity* end_point_obstacle = NULL;
+
+Uint8	_obstInitialized = 0;
 
 
 // ======== Forward Declaration of functions
@@ -56,11 +59,15 @@ void obstacle_data_free(Entity* self) {
 }
 
 void obstacles_clean() {
-	entity_free(ring_obstacle);
-	entity_free(tunnel_obstacle);
-	entity_free(air_mine_obstacle);
-	entity_free(pillar_obstacle);
-	entity_free(end_point_obstacle);
+	if( _obstInitialized ){
+		entity_free(ring_obstacle);
+		entity_free(tunnel_obstacle);
+		entity_free(air_mine_obstacle);
+		entity_free(pillar_obstacle);
+		entity_free(end_point_obstacle);
+	}
+
+	_obstInitialized = 0;
 }
 
 void ring_collide(Entity* self) {
@@ -76,12 +83,14 @@ void obstacle_configure_behavior_functions(Entity* self) {
 	slog("About to configure the obstacle's behavior functions");
 	//Else if because it can only have one think funciton..  I doubt I'm going to have any monsters with type 'all', but even if I do I shouldn't try to assign more than 1 think function
 	if (data->obstType & OBT_Ring) {
+		gfc_line_cpy(data->obstTypeString, "ring");
 		slog("Ring obstacle found: %s. Setting Collide function", self->name); //Jlog
 		//self->think = obstacle_ring_think;
 		//self->update = obstacle_ring_update;
 		self->collide_callback = ring_collide/*obstacle_copy_free*/;
 	}
 	else if (data->obstType & OBT_Tunnel) {
+		gfc_line_cpy(data->obstTypeString, "tunnel");
 		//slog("Tunnel obstacle found: %s. Setting Think and Update", self->name); //Jlog
 
 		//self->think = obstacle_tunnel_thinkg;
@@ -90,6 +99,7 @@ void obstacle_configure_behavior_functions(Entity* self) {
 		//slog("Entity %s's type is: %i", self->name, data->obstType);
 	}
 	else if (data->obstType & OBT_Air_Mine) {
+		gfc_line_cpy(data->obstTypeString, "air_mine");
 		slog("Air Mine obstacle found: %s. Setting Collide function", self->name); //Jlog
 
 		//self->think = obstacle_ring_thinkg;
@@ -98,6 +108,7 @@ void obstacle_configure_behavior_functions(Entity* self) {
 
 	}
 	else if (data->obstType & OBT_Pillar) {
+		gfc_line_cpy(data->obstTypeString, "pillar");
 		//slog("Pillar obstacle found: %s.Setting Think and Update", self->name); //Jlog
 
 		//self->think = projectile_homing_think;
@@ -107,6 +118,7 @@ void obstacle_configure_behavior_functions(Entity* self) {
 		//if (data->obstType & MT_Projectile) slog("Docile's y position is: %f. Center is: %f", self->position.y,self->center.y);
 	}
 	else if (data->obstType & OBT_EndPoint) {
+		gfc_line_cpy(data->obstTypeString, "end_point");
 		//slog("End point obstacle found: %s.Setting Think and Update", self->name); //Jlog
 
 		//self->think = projectile_homing_think;
@@ -127,6 +139,7 @@ void obstacles_initialize() {
 	const char* obst_type = { 0 };
 	Uint16 ttl = 0;
 	ObstacleData* data;
+	if (_obstInitialized) return; // if we've already initialized them -- from the main world, the content editor.. what have you. return
 
 	//========= Ring =========
 	json = sj_load("defs/obstacle_ring.def");
@@ -418,7 +431,7 @@ void obstacles_initialize() {
 
 	data = NULL;
 	json = NULL;
-
+	_obstInitialized = 1;
 	atexit(obstacles_clean);
 }
 
@@ -536,11 +549,11 @@ void obstacle_copy(Entity* self, Entity* obstcToCopy) {
 
 /**
  * @brief: Create a new object which will be configured by copying
- * @param: objectType - the flag corresponding to the ObstacleType flag: 1 = Ring; 2 = Air_Mine; 4 = Pillar;  8 = EndPoint;
+ * @param: obstacle - the flag corresponding to the ObstacleType flag: 1 = Ring; 2 = Air_Mine; 4 = Pillar;  8 = EndPoint;
  * @return: a pointer to the obstacle that was just configured.
  *
 */
-Entity* obstacle_new_entity(int objectType) {
+Entity* obstacle_new_entity(int obstacle) {
 	Entity* self;
 	ObstacleData* data;
 	self = entity_new();  //create the new entity [spot in our total Entity List]. Where-in its _inuse flag will be set.
@@ -563,30 +576,30 @@ Entity* obstacle_new_entity(int objectType) {
 	self->data = data;   //"data" is the type-associated version.
 	self->team = ETT_obstacles;
 
-	if (objectType) {
+	if (obstacle) {
 		//The player will fire projectiles (spikes)
-		if (objectType & OBT_Ring) {
+		if (obstacle & OBT_Ring) {
 			slog("Copying Ring obstacle");
 			//("Ring Obst has a position at:  x: %f, y: %f, z: %f", ring_obstacle->position.x, ring_obstacle->position.y, ring_obstacle->position.z);
 			obstacle_copy(self, ring_obstacle);
 			data->obstType = OBT_Ring;
 		}
-		else if (objectType & OBT_Tunnel) {
+		else if (obstacle & OBT_Tunnel) {
 			slog("Copying Tunnel obstacle");
 			obstacle_copy(self, tunnel_obstacle);
 			data->obstType = OBT_Tunnel;
 		}
-		else if (objectType & OBT_Air_Mine) {
+		else if (obstacle & OBT_Air_Mine) {
 			slog("Copying Air Mine obstacle");
 			obstacle_copy(self, air_mine_obstacle);
 			data->obstType = OBT_Air_Mine;
 		}
-		else if (objectType & OBT_Pillar) {
+		else if (obstacle & OBT_Pillar) {
 			slog("Copying Pillar obstacle");
 			obstacle_copy(self, pillar_obstacle);
 			data->obstType = OBT_Pillar;
 		}
-		else if (objectType & OBT_EndPoint) {
+		else if (obstacle & OBT_EndPoint) {
 			slog("Copying End Point obstacle");
 			obstacle_copy(self, end_point_obstacle);
 			data->obstType = OBT_EndPoint;
@@ -648,6 +661,14 @@ ObstacleType obstacle_get_type(Entity* obstacle) {
 	data = obstacle->data;
 	if (!data) return 0;
 	return data->obstType;
+}
+
+void obstacle_get_type_string(Entity* obstacle, GFC_TextLine* str) {
+	if (!obstacle || !obstacle->data) return 0;
+	ObstacleData* data;
+	data = obstacle->data;
+	if (!data) return 0;
+	return data->obstTypeString;
 }
 
 /*  EOF  */

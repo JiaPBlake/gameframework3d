@@ -203,6 +203,9 @@ int button_get_type(const char* action) {
 		//slog("Decrementing button found.");
 		return BT_Decrement;
 	}
+	if (gfc_strlcmp(action, "pick") == 0) {
+		return BT_PickObstacle;
+	}
 	if (gfc_strlcmp(action, "startGame") == 0) {
 		//slog("Start Game button found.");
 		return BT_StartGame;
@@ -211,8 +214,16 @@ int button_get_type(const char* action) {
 		//slog("Edit Game button found.");
 		return BT_EditGame;
 	}
+	if (gfc_strlcmp(action, "place") == 0) {
+		//slog("Edit Game button found.");
+		return BT_PlaceObstacle;
+	}
+	if (gfc_strlcmp(action, "save") == 0) {
+		//slog("Edit Game button found.");
+		return BT_SaveMap;
+	}
 
-	//slog("Neither IF statement occurred,  returning ButtonType 0");
+	slog("Button actionType could not be found for action '%s'", action);
 	return 0;
 }
 
@@ -287,12 +298,41 @@ void button_configure(UI_Button* self, SJson* json) {
 			//slog("Button with sprite filename '%s' should CLOSE a window", self->sprite->filename);
 		//}
 	}
+
+	if (self->actionType & BT_Increment || self->actionType & BT_Decrement) {
+		sj_object_get_int(json, "value", &self->value);
+		/*if (self->sprite) {
+			slog("Button with sprite filename '%s' change the VALUE INDEX: %i", self->sprite->filename, self->value);
+		}*/
+	}
+
+	if (self->actionType & BT_PickObstacle) {
+		const char* string = NULL;
+		string = sj_object_get_string(json, "obstacle");
+		if (string) {
+			gfc_line_cpy(self->obstacle_name, string);  //something something  Copy A into B  and make sure it's not longer than the length of a Line.
+			//slog("Name copied: %s",move_name);
+			/*if (self->sprite) {
+				slog("Button with sprite filename '%s' OPENS OBSTACLE: '%s'", self->sprite->filename, self->obstacle_name);
+			}*/
+		}
+		else {
+			slog("ERROR: Button does not have an obstacle assigned");
+		}
+	}
+
 	if (self->actionType & BT_EditGame) {
 		//if (self->sprite) {
 			//slog("Button with sprite filename '%s' should OPEN CONTENT EDITOR", self->sprite->filename);
 		//}
 		button_new_window = sj_object_get_string(json, "nextWindow");
 		gfc_line_cpy(self->windowToOpen, button_new_window);
+	}
+
+	if (self->actionType & BT_SaveMap) {
+		button_new_window = sj_object_get_string(json, "nextWindow");
+		gfc_line_cpy(self->windowToOpen, button_new_window);
+
 	}
 
 }

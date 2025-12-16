@@ -1,5 +1,5 @@
 {
-  "window_name": "Content Editor (Save File)",
+  "window_name": "Save File",
   "window_sprite": "images/ui/content_editor/ContentEditor_Sprite.png",
   "window_sprite_size": [ 1280, 720 ],
   "window_bounds": [ 0, 0, 1280, 720 ],

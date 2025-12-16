@@ -20,7 +20,7 @@
       "tag": "dialogue",
       "font_size": 3,
       "color": [ 255, 20, 20, 255 ],
-      "position": [ 970, 300 ],
+      "position": [ 970, 330 ],
       "invisible":0
     },
     {
@@ -35,44 +35,166 @@
   ],
   "buttons": [
     {
-      "name": "Left Arrow Button - Position",
+      "name": "Left Arrow Button - Position.x",
       "sprite": "images/ui/content_editor/Left_button.png",
-      "button_position": [ 1000, 200 ],
+      "button_position": [ 1070, 100 ],
       "sprite_size": [ 45, 55 ],
       "spriteFPL": 2,
       "bounds": [ -23, -27, 45, 55 ],
       "action": "decrement",
-      "parameter": 1
+      "parameter": 1,
+      "value": 0
     },
     {
-      "name": "Right Arrow Button - Position",
-      "sprite": "images/ui/content_editor/Right_button.png",
-      "button_position": [ 1150, 200 ],
-      "sprite_size": [ 45, 55 ],
-      "spriteFPL": 2,
-      "bounds": [ -23, -27, 45, 55 ],
-      "action": "increment",
-      "parameter": 1
-    },
-    {
-      "name": "Left Arrow Button - Rotation",
+      "name": "Left Arrow Button - Position.y",
       "sprite": "images/ui/content_editor/Left_button.png",
-      "button_position": [ 1000, 450 ],
+      "button_position": [ 1070, 175 ],
       "sprite_size": [ 45, 55 ],
       "spriteFPL": 2,
       "bounds": [ -23, -27, 45, 55 ],
       "action": "decrement",
-      "parameter": 2
+      "parameter": 1,
+      "value": 1
     },
     {
-      "name": "Right Arrow Button - Rotation",
+      "name": "Left Arrow Button - Position.z",
+      "sprite": "images/ui/content_editor/Left_button.png",
+      "button_position": [ 1070, 250 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "decrement",
+      "parameter": 1,
+      "value": 2
+    },
+    {
+      "name": "Right Arrow Button - Position.x",
       "sprite": "images/ui/content_editor/Right_button.png",
-      "button_position": [ 1150, 450 ],
+      "button_position": [ 1150, 100 ],
       "sprite_size": [ 45, 55 ],
       "spriteFPL": 2,
       "bounds": [ -23, -27, 45, 55 ],
       "action": "increment",
-      "parameter": 2
+      "parameter": 1,
+      "value": 0
+    },
+    {
+      "name": "Right Arrow Button - Position.y",
+      "sprite": "images/ui/content_editor/Right_button.png",
+      "button_position": [ 1150, 175 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "increment",
+      "parameter": 1,
+      "value": 1
+    },
+    {
+      "name": "Right Arrow Button - Position.z",
+      "sprite": "images/ui/content_editor/Right_button.png",
+      "button_position": [ 1150, 250 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "increment",
+      "parameter": 1,
+      "value": 2
+    },
+    {
+      "name": "Left Arrow Button - Rotation.x",
+      "sprite": "images/ui/content_editor/Left_button.png",
+      "button_position": [ 1070, 380 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "decrement",
+      "parameter": 2,
+      "value": 0
+    },
+    {
+      "name": "Left Arrow Button - Rotation.y",
+      "sprite": "images/ui/content_editor/Left_button.png",
+      "button_position": [ 1070, 455 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "decrement",
+      "parameter": 2,
+      "value": 1
+    },
+    {
+      "name": "Left Arrow Button - Rotation.z",
+      "sprite": "images/ui/content_editor/Left_button.png",
+      "button_position": [ 1070, 530 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "decrement",
+      "parameter": 2,
+      "value": 2
+    },
+    {
+      "name": "Right Arrow Button - Rotation.x",
+      "sprite": "images/ui/content_editor/Right_button.png",
+      "button_position": [ 1150, 380 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "increment",
+      "parameter": 2,
+      "value": 0
+    },
+    {
+      "name": "Right Arrow Button - Rotation.y",
+      "sprite": "images/ui/content_editor/Right_button.png",
+      "button_position": [ 1150, 455 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "increment",
+      "parameter": 2,
+      "value": 1
+    },
+    {
+      "name": "Right Arrow Button - Rotation.z",
+      "sprite": "images/ui/content_editor/Right_button.png",
+      "button_position": [ 1150, 530 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "increment",
+      "parameter": 2,
+      "value": 2
+    },
+
+    {
+      "name": "Pick Ring",
+      "sprite": "images/ui/content_editor/content_item_ring.png",
+      "button_position": [ 100, 600 ],
+      "sprite_size": [ 57, 54 ],
+      "spriteFPL": 2,
+      "bounds": [ -24, -27, 45, 54 ],
+      "action": "pick",
+      "obstacle": "ring"
+    },
+    {
+      "name": "Place Button",
+      "sprite": "images/ui/content_editor/place_button.png",
+      "button_position": [ 970, 600 ],
+      "sprite_size": [ 115, 56 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 56 ],
+      "action": "place"
+    },
+    {
+      "name": "Save Button",
+      "sprite": "images/ui/content_editor/save_button.png",
+      "button_position": [ 1105, 600 ],
+      "sprite_size": [ 115, 56 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 56 ],
+      "action": "save",
+      "nextWindow": "Save File"
     }
 
   ]

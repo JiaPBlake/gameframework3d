@@ -247,7 +247,7 @@ int main(int argc,char *argv[])
             if (_MOUSEBUTTON) {
                 buttonPressed = get_button_overlap(gf2d_mouse_get_position());
                 if (buttonPressed) {
-                    slog("The name of the button I pressed is: %s", buttonPressed->name);
+                    //slog("The name of the button I pressed is: %s", buttonPressed->name);
 
                     // CALL THE ACTION FUNCTION HERE
                     buttonPressed->ui.button.action(&buttonPressed->ui.button);

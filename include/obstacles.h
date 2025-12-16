@@ -35,14 +35,12 @@ void obstacles_initialize();
 Entity* obstacle_spawn(GFC_Vector4D position, const char* filename);
 
 /**
- * @brief: Create a new object which will be configured by copying
- * @param: objectType - the flag corresponding to the ObstacleType flag: 1 = Ring; 2 = Tunell; 4 = Air_Mine;  8 = Pillar;  16 = EndPoint;  31 = MAX
+ * @brief: Create a new obstacle which will be configured by copying
+ * @param: obstacle - the flag corresponding to the ObstacleType flag: 1 = Ring; 2 = Tunell; 4 = Air_Mine;  8 = Pillar;  16 = EndPoint;  31 = MAX
  * @return: a pointer to the obstacle that was just configured.
  * 
- * @ DELIBERATING:  should I take spawn_point as an argument here..?  or should I make a second function for it.. probably best to do it here. I lowkey anticipate: NOT putting objects in the entity spawn list.. they're a little different
- * 
 */
-Entity* obstacle_new_entity(int objectType);
+Entity* obstacle_new_entity(int obstacle);
 
 
 /**
@@ -58,5 +56,12 @@ void obstacle_copy_free(Entity* self);
  * @return: the ObstacleType that matches that of the obstacle - as defined in its data, or OBT_None = 0 if it didn't match
 */
 ObstacleType obstacle_get_type(Entity* obstacle);
+
+/**
+ * @brief: Return the ObstacleType of the provided obstacle entity -- as a string
+ * @param: obstacle - pointer to the obstacle
+ * @param: str - pointer to the string you want to hold the output 
+*/
+void obstacle_get_type_string(Entity* obstacle, GFC_TextLine *str);
 
 #endif

@@ -70,6 +70,14 @@ void world_free(World* world);
 */
 void world_save(World* world, const char* filename);
 
+/**
+ * @brief Add an obstacle to the world's obstacle_list
+ * @param world - pointer to the world
+ * @param obst - pointer to the obstacle you want to add
+ * 
+ *  :/ idk why it's still giving me an "Entity is undefined warning".. I made you a void pointer! update already!
+*/
+void world_add_obstacle(World* world, void* obst);
 
 /**
  * @brief Set up the radar('s range) (as per the entity system)

@@ -52,9 +52,12 @@ typedef enum {
 	BT_SetParameter = 4,
 	BT_Increment = 8,
 	BT_Decrement = 16,
-	BT_StartGame = 32,
-	BT_EditGame = 64,
-	BT_MAX = 127
+	BT_PickObstacle = 32,
+	BT_StartGame = 64,
+	BT_EditGame = 128,
+	BT_PlaceObstacle = 256,
+	BT_SaveMap = 512,
+	BT_MAX = 1023
 }ButtonType;
 
 typedef enum {
@@ -82,6 +85,8 @@ typedef struct Button_S {
 
 
 	ObstacleParameters	parameter;	// For the arrow buttons in my content editor.  signified WHICH parameter they're changing
+	int					value; //are they changing x, y, or z?
+	GFC_TextLine		obstacle_name; // for buttons to pick wchi obst to place
 
 	// Implement the Collision in player.c   JUST like world [write the function here, include it].  That's an order.
 	//wait .  no fuck you we're operating on Enters.   YUP YUP!!  WASD AND ENTERS			lmao - April 2nd (so, after the mideterm, whereas these 2 lines were before.  WINDOW is supposed to handle input

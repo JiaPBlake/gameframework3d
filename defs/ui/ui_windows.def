@@ -13,7 +13,7 @@
 			"filepath": "defs/ui/window_content_editor.def"
 		},
 		{
-			"name": "Content Editor (Save File)",
+			"name": "Save File",
 			"filepath": "defs/ui/window_save_file.def"
 		}
 		{

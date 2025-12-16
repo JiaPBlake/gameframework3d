@@ -20,23 +20,29 @@ int content_editor_initialize(const char* configFile);
 */
 void content_editor_close();
 
-/**
- * @brief The action function for the arrow buttons.  Will increment or decrement their respective parameter (supports Position or Rotation)
+
+/** (Button Action function)
+ * @brief: Swap the currentObstacle to the obstacle referred to by the button
+ * @param: button - pointer to the button performing the action
+*/
+void pick_obstacle(UI_Button* button);
+
+
+/** (Button Action function)
+ * @brief: PLACE down the currentObstacle, adding it to the worldToMake's osbtacleList
+ * @param: button - pointer to the button performing the action
+*/
+void place_obstacle(UI_Button* button);
+
+/** (Button Action function)
+ * @brief Will increment or decrement their respective parameter (supports Position or Rotation)
  * @param butotn - pointer to the button doing the changing
 */
 void change_parameter(UI_Button* button);
 
 
-
 // or maybeI could use enumerated types..? idk :/
 void set_parameter(const char* param_name);
-
-
-// hmmm never mind this one 
-		// since I want to set THIS to the button's action... that means I'm going to need to pass in a button... sooo I'll have to make another data member for the button structure
-			// that contains a flag for WHICH parameter it belongs to
-//void decrement_parameter();
-
 
 
 
