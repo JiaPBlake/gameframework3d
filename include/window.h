@@ -115,6 +115,10 @@ void window_configure_from_file(UI_Window* self, const char* filename);
 
 void configure_all_windows();
 
+// For the start button
+void start_game(UI_Button* self);
+
+void open_content_editor(UI_Button* self);
 
 void window_transition(UI_Button* self);
 void window_go_back();
@@ -156,6 +160,11 @@ UI_Element* window_retrieve_element_by_name(const char* elementName, UI_Window* 
  */
 GFC_Rect ui_element_return_position(UI_Element* element/*, UI_Window* window, const char* windowName*/);
 
+
+
+// returns the index where Buttons start in a window's Element List
+int get_window_button_index(UI_Window* win);
+
 /**
  * @brief Return the
  * @param selected - the index of the selected button ; win - pointer to the window the button belongs to
@@ -169,6 +178,13 @@ UI_Button* get_selected_button(int selected, UI_Window* win);
  */
 void button_perform_action(int selected, UI_Window* win);
 
+
+/**
+ * @brief Iterates through all the window's buttons to see if a given 2D point (most likely the cursor) is overlapping
+ * @param point - the point that should overlap with any button
+ * @return: returns a pointer to the button that we're overlapping with
+ */
+UI_Element* get_button_overlap(GFC_Vector2D point);
 
 
 

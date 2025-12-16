@@ -279,6 +279,7 @@ Entity* camera_entity_spawn(Entity *target, const char* defFile) {
 		slog("Cannot allocate Camera Entity Data. Not spawning");
 		return NULL;
 	}
+	gfc_line_cpy(self->name, "Camera_Entity");
 	self->think = camera_entity_think_fly;
 	self->update = camera_entity_update_fly;
 	self->data_free = camera_entity_free;
@@ -466,7 +467,7 @@ void camera_entity_update_fly(Entity *self) {
 	
 	
 	// I'm reseting it to, what is essentially,  the basic Euler coordinate plane every frame.
-	self->quatVec = jb_quaternion_vector(data->myQuat.normalVector, data->myQuat.angle);
+	/*self->quatVec = jb_quaternion_vector(data->myQuat.normalVector, data->myQuat.angle);
 
 	GFC_Vector4D delta;
 	GFC_Vector3D axis;
@@ -491,6 +492,8 @@ void camera_entity_update_fly(Entity *self) {
 
 	gfc_vector3d_copy(data->myQuat.normalVector, data->right);
 	
+	*/
+
 	self->quatVec = data->target->quatVec;
 	quaternion_rotate(&self->quatVec, gfc_vector3d(0, 0, 1), 180 * GFC_DEGTORAD);
 	gf3d_camera_set_rotation_q(self->quatVec);
@@ -545,7 +548,7 @@ So, the website uses the convention of:
 
 	Buttt! There is no way to determine the (cirular) PATH that using these angles makes... you literally just have to keep adjusting the 3 angles simultaneously
 
-	AHA!  and gimble-lock is thus:  When the Pitch (Up/Down)  IS 90 degrees..  Yaw and Roll **switch**.
+	AHA!  and gimbal-lock is thus:  When the Pitch (Up/Down)  IS 90 degrees..  Yaw and Roll **switch**.
 		So, take your hand. Point it forward, with your palm flat facing downwards e.g. on a table.  Turn your hand up like you're waving Hi to someone - that's a Pitch of 90*.
 		Yaw WAS ONCE shaking your hand (left & right) flat across the table -- rotating about the Global Up axis.
 		  But now !! when you shake your hand, the up axis you must rotate about can no longer be Global Up.  The axis HAS to move..

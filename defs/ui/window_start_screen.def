@@ -1,13 +1,13 @@
 {
   "window_name": "Start Screen",
-  "window_sprite": "images/backgrounds/bg_flat.png",
+  "window_sprite": "images/bg_flat.png",
   "window_sprite_size": [ 1200, 720 ],
-  "window_bounds": [ 0, 0, 1200, 720 ],
-  "window_position": [ 0, 0 ],
+  "window_bounds": [ 0, 0, 1280, 720 ],
+  "window_position": [ 40, 0 ],
   "labels": [
     {
       "name": "Welcome text",
-      "text": "Welcome to Dragon Tamers",
+      "text": "Welcome to Dragon Flyers",
       "tag": "dialogue",
       "font_size": 3,
       "color": [ 255, 20, 20, 255 ],
@@ -16,12 +16,24 @@
   ],
   "buttons": [
     {
-      "name":"Start Button",
+      "name": "Start Button",
       "sprite": "images/ui/start_button.png",
-      "button_position": [ 600, 470 ],
+      "button_position": [ 320, 370 ],
       "sprite_size": [ 330, 166 ],
+      "spriteFPL": 2,
       "bounds": [ -165, -83, 330, 166 ],
       "action": "startGame"
+    },
+    {
+      "name": "Edit Button",
+      "sprite": "images/ui/edit_button.png",
+      "button_position": [ 920, 470 ],
+      "sprite_size": [ 330, 166 ],
+      "spriteFPL": 2,
+      "bounds": [ -165, -83, 330, 166 ],
+      "action": "contentEdit",
+      "nextWindow": "Content Editor"
+
     }
 
   ]

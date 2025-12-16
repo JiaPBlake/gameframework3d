@@ -28,6 +28,19 @@ static float radar_range = 0;
 static UI_Element* blip_element;
 static int radar_blip_frame = 1;
 
+
+
+typedef struct {
+	World* world_list;
+	Uint32 world_max;
+
+}WorldSystem;
+
+static WorldSystem world_system = { 0 };
+
+void world_system_close();
+// ==========
+
 void world_free(World* world) {
 	if (!world) return;
 	gf3d_mesh_free(world->terrain);
@@ -61,10 +74,7 @@ void world_free(World* world) {
 		gfc_list_delete(world->obstacle_list);
 	}
 
-	if(world->radar_list) {
-		slog("Freeing the world's radar list");
-		gfc_list_delete(world->radar_list);
-	}
+	// *** radar_list  is NOT a GFC List anymore.  it's just an array. And arrays ONLY have to be freed if they were malloc'd. Mine wasn't
 
 	//BY the gods. PLEASE.    ok. Entities will try to clean up their bodies. So clean ENTS FIRST  so that space doesn't fuck with ent
 	// well-- I don't even free entities in THIS function but uhhh. Yeah. Just to be safe
@@ -74,21 +84,88 @@ void world_free(World* world) {
 		slog("World's Space freed");
 	}
 
-	free(world);
+	//free(world);  //since I'm no longer using gfc_allocate_array  for my world_new(), don't call this
+	memset(world, 0, sizeof(World));  // I forgot to do this..
+	//so since I called world_free() on my main world pointer in game.c, the manager got confused  half of its data wasn't cleaned (ESPECIALLY the _inuse flag)
 	world = NULL;
 }
 
 World* world_new() {
+	
+	/* // Resource manager moment
 	World* world;
 	world = gfc_allocate_array(sizeof(World), 1);
 	if (!world) {
 		slog("World could not be allocated");
 		return NULL;
 	}
-
+	
 	//Do all the initialization stuff
 	return world;
+	*/
+	int i;
+
+	if (world_system.world_list) {
+		for (i = 0; i < world_system.world_max; i++) {
+			if (!world_system.world_list[i]._inuse) {
+				//Clean it
+				memset(&world_system.world_list[i], 0, sizeof(World));
+
+				// Set defaults, if any  (things like Scale, for example, HAVE to be 1, 1, 1, or else they won't show
+				world_system.world_list[i]._inuse = 1;
+
+				return &world_system.world_list[i];
+			}
+		}
+	}
+
+	return NULL;
 }
+
+
+void world_system_close() {
+	slog("Cleaning up all the worlds");
+	int i;
+	//free all worlds
+	if (world_system.world_list) {
+
+
+		for (i = 0; i < world_system.world_max; i++) {
+			if (world_system.world_list[i]._inuse) {
+				world_free(&world_system.world_list[i]);
+			}
+		}
+	}
+	//free the world list we allocated
+	if (world_system.world_list)
+	{
+		free(world_system.world_list);
+	}
+
+	memset(&world_system, 0, sizeof(WorldSystem));
+	//if (__DEBUG) slog("world system closed");
+
+	slog("World system closed");
+}
+
+
+void world_system_init(Uint32 max_worlds) {
+	if (!max_worlds) {
+		slog("Cannot initialize an world system with 0 allowed worlds");
+	}
+
+	world_system.world_list = gfc_allocate_array(sizeof(World), max_worlds);
+
+	if (!world_system.world_list) {
+		slog("Failed to allocate %i worlds for the system", max_worlds);
+		return;
+	}
+	world_system.world_max = max_worlds;
+
+	atexit(world_system_close);
+}
+
+
 
 //From point A to point B,  I wanna find out if this line interesects the world.  AND at what point it does.
  //This works :D  yay
@@ -154,6 +231,10 @@ Uint8 world_edge_test(World* world, GFC_Vector3D start, GFC_Vector3D end, GFC_Ve
 
 void world_setup_radar() {
 	radar = entity_get_radar(&radar_range);
+	if (!radar) {
+		slog("Entity system didn't have a radar, world can't set it up either");
+		return;
+	}
 	slog("Radar is set in the World too. It's range is: %f", radar_range);
 	blip_element = window_retrieve_element_by_name("Blip", NULL, "Flight UI");
 	if(blip_element) slog("Blip png found. Sprite size is: x: %f", blip_element->ui.image.sprite_size.x);
@@ -163,8 +244,8 @@ void world_setup_radar() {
 
 World* world_load(const char* filename) {
 	World* world;
-	Space* space;
-	MeshPrimitive* prim;
+	//Space* space;			//abandoning spaces for now
+	//MeshPrimitive* prim;  //p sure I used this when I was testing out changing the position of the mesh.. which :/ didn't work bc smth smth object primitive data
 	GFC_Vector3D vec = { 0 };
 	SJson* json, *config, *box;
 	//For config:
@@ -199,7 +280,6 @@ World* world_load(const char* filename) {
 		gfc_line_cpy(world->name, world_name);  //Copy A into B  and make sure it's not longer than the length of a Line.
 		//slog("Name copied: World '%s'",world_name); //Jlog
 	}
-;
 	config = sj_object_get_value(json, "world");  //to ensure that the Json file I'm parsing IS the world object,, as I titled it in the terrain.def file
 	if (!config) {
 		slog("Failed to find 'world' object in the given def file. Not parsing");
@@ -216,11 +296,11 @@ World* world_load(const char* filename) {
 	if (!world->terrain) {
 		slog("World terrain was NOT PROPERLY LOADED");
 	}
-	prim = gfc_list_get_nth(world->terrain->primitives, 0);
+	//prim = gfc_list_get_nth(world->terrain->primitives, 0);
 	//slog("The object data's face_vert count is: %i", prim->objData->face_vert_count);
 
 	world->texture = NULL;
-	//world->texture = gf3d_texture_load( sj_object_get_string(config, "terrainTexture"));
+	world->texture = gf3d_texture_load( sj_object_get_string(config, "terrainTexture"));
 
 	sj_object_get_vector3d(config, "worldPosition", &vec);
 	world->position = vec;
@@ -397,6 +477,196 @@ World* get_world() {
 void set_world(World *worldToSet) {
 	theWorld = worldToSet;
 }
+
+
+// Done, save for objects
+
+// return the filename for feedback to the player
+// wait I just peeped I highkey don't know how to hanlde that,, nvm then, scew that
+void world_save(World* world, const char* filename) {
+	if ((!world) || (!filename)) return;
+
+	SJson* json;
+	json = sj_object_new();		//create a new JSon object.  This is where I will save all my thingies
+	if (!json) { slog("Failed to make new json object for World saving"); return; }
+
+	// and so it seems all insertion is done with sj_OBJECT_insert(). Hence why we made a new sj_object and didn't just use sj_new();
+	
+
+	//Then fill out all the parameters that would NEED TO GO in a Def file for a Level/World
+	sj_object_insert(json, "name", sj_new_str(world->name));  //Make sure it aligns with your convention
+
+	SJson *config, *box;
+	config = sj_object_new();
+	if (!config) { slog("Failed to make new 'config' json object for World saving... Only wrote the name"); return; }
+
+
+	sj_object_insert(config, "terrainMesh", sj_new_str(world->terrain->filename));
+	sj_object_insert(config, "terrainTexture", sj_new_str(world->texture->filename));
+
+	// hm.  end of the day I want to insert a SJson *  pointer,  so simply making a sj_array_new() should do the trick.
+	//  The sj_new_<literal data type>  functions have those 3 layers bc they go through the process of
+		// creating a SJString first.  Array's  don't (or at least, not that I've seen; didn't dig too far into it)
+
+	SJson* arrayForThings = { 0 };
+	arrayForThings = sj_array_new(); //now, this array's  ->sjtype  is the Array enum value
+
+	// hrm.  I imagine this is x -> y -> z order
+	sj_array_append(arrayForThings, sj_new_float(world->position.x));
+	sj_array_append(arrayForThings, sj_new_float(world->position.y));
+	sj_array_append(arrayForThings, sj_new_float(world->position.z));
+
+	sj_object_insert(config, "worldPosition", arrayForThings);
+	// RAAGGHHHHH LET'S GOOOOOOOO
+
+	//bounds time
+	arrayForThings = sj_array_new();
+	
+
+	box = sj_object_new();
+	if (!box) {
+		slog("ERROR : Failed to make new 'box' json object for the World's bounds.");
+	}
+	else{
+		sj_array_append(arrayForThings, sj_new_float(world->worldBounds.x));
+		sj_array_append(arrayForThings, sj_new_float(world->worldBounds.y));
+		sj_array_append(arrayForThings, sj_new_float(world->worldBounds.z));
+		// put m into my box
+		sj_object_insert(box, "m", arrayForThings);
+
+		arrayForThings = sj_array_new();	//reset the array
+		sj_array_append(arrayForThings, sj_new_float(world->worldBounds.w));
+		sj_array_append(arrayForThings, sj_new_float(world->worldBounds.h));
+		sj_array_append(arrayForThings, sj_new_float(world->worldBounds.d));
+		// then put s into my box
+		sj_object_insert(box, "s", arrayForThings);
+
+			// and thennnn we put the boxx innn the config
+		sj_object_insert(config, "boundingBox", box);
+	}
+
+	// =========	LIGHT
+
+	arrayForThings = sj_array_new();	//reset the array
+	sj_array_append(arrayForThings, sj_new_float(world->lightColor.r));
+	sj_array_append(arrayForThings, sj_new_float(world->lightColor.g));
+	sj_array_append(arrayForThings, sj_new_float(world->lightColor.b));
+	sj_array_append(arrayForThings, sj_new_float(world->lightColor.a));
+
+	sj_object_insert(config, "lightColor", arrayForThings);
+
+
+	arrayForThings = sj_array_new();	//reset the array
+	sj_array_append(arrayForThings, sj_new_float(world->lightPos.x));
+	sj_array_append(arrayForThings, sj_new_float(world->lightPos.y));
+	sj_array_append(arrayForThings, sj_new_float(world->lightPos.z));
+
+	sj_object_insert(config, "lightPos", arrayForThings);
+
+	// oh bujeebus...   entity list
+	SJson* entList;	// entList  is the ARRAY.   and the array contains SJson  OBJECTS
+	entList = sj_array_new();
+	if (!entList) {
+		slog("ERROR (Entity List): Failed to make new 'entList' json array");
+	}
+	else {
+		// the things I want to insert into the array are ENTIRE OBJECTS  (thankfully, I'm just defaulting to the player)
+		SJson* enty = sj_object_new(); // object comprised of name, and default spawn position (4D!!)
+		sj_object_insert(enty, "name", sj_new_str("player"));
+		
+		
+		arrayForThings = sj_array_new(); // for position
+		sj_array_append(arrayForThings, sj_new_int(0));
+		sj_array_append(arrayForThings, sj_new_int(0));
+		sj_array_append(arrayForThings, sj_new_int(0));
+		sj_array_append(arrayForThings, sj_new_int(1));	// Ent_List position's .w coord is a flag for whether their pos should be overwritten
+
+		sj_object_insert(enty, "position", arrayForThings);
+
+		sj_array_append(entList, enty); // add the entity (just Player) into my entity_list arrray
+
+		// insert the final array
+		sj_object_insert(config, "entity_List", entList);
+	}
+
+	
+
+	// and then oh my fudge me I have to handle Objects
+
+
+
+
+
+	
+	//Now parse it :)
+	/*
+
+	// =============
+	// Configuring Objects and whatnot
+
+	//slog("Initializing my Obstacles");
+	obstacles_initialize();
+	
+	//For obstacle list:
+	int obstCount;
+	SJson* obstList, * obsty;
+	const char* obst_name = NULL;
+	Entity* obst = NULL;
+	GFC_Vector4D tempobst = {0};
+	GFC_Vector4D default_pos_obst = { 0 };
+
+	world->obstacle_list = gfc_list_new();
+	if (!world->obstacle_list) {
+		slog("Object List could not be allocated for the World");
+	}
+	else {
+		obstList = sj_object_get_value(config, "obstacle_List"); //This is now a list/array of N objects
+		obstCount = sj_array_get_count(obstList);
+		slog("The number of obstacles that belong to this World's list is: %i", obstCount);	//Jlog
+
+		for (i = 0; i < obstCount; i++) {	//Use this list to Spawn the obstacles as they are read.
+			obsty = sj_array_get_nth(obstList, i); //obsty is now the JSon object that contains all the info about the onstacle.
+			//	That being said !!  The only info my WORLD needs to know about it   is it's name/type
+//SO THAT:  I can call  spawn_entity("player", default_pos_obst); :   meaning I want a type and its position OVERRIDE  if there is one..
+			if (obsty) {
+				obst_name = sj_object_get_string(obsty, "type");    //Get the type of the obstacle/JSon object
+				sj_object_get_vector4d(obsty, "position", &tempobst); //if the position argument does not exist, it doesn't change the values of default_pos at all
+				default_pos_obst.x = tempobst.x;
+				default_pos_obst.y = tempobst.y;
+				default_pos_obst.z = tempobst.z;
+				default_pos_obst.w = tempobst.w;
+				//Spawn the obstacle using its name in the Spawn list & its position in the World def file
+
+
+				//hmmmm  maybe I SHOULD make a list.  bit a List of 3D vectors.  so that I can also save the value AT that tile.  So I can make
+					//5 = Dragon spawn points.   6  = item spawn points.    7 =  Cave spawn points.  8 = NPCs. Saving those values as the 3d vector's .z value
+
+				//Spawn in the entity.  THIS adds them into the Entity Manager
+				obst = spawn_entity(obst_name, default_pos_obst);
+				if (obst) {
+					//slog("Spawning and appending entity %s to the list. With position x at: %f", ent->name,default_pos_obst.x); //Jlog
+					gfc_list_append(world->obstacle_list, obst); //yeah,  I nearly appended just the names, but I suppose it's easier to appent the Entity object itself
+				}
+				else { slog("ohhhh we didn't spawn the obstacle... Name retrieved by the SJon object is: %s", obst_name); }
+			}
+
+			//else { slog("Enty index #%i not found. Not spawning", i); }
+		}
+		slog("World's obstacle list should be: %i long", gfc_list_get_count(world->obstacle_list));
+	}
+
+	*/
+
+	//correct:
+	sj_object_insert(json, "world", config); //well I did it at the end when I first tested it, and it worked beautifully. so we're keeping it like this
+
+	slog("World Saved");
+	
+	sj_save(json, filename);
+	sj_free(json);  //once it's saved as a def file.   Free the JSon object.  I don't need the json object	
+}
+
+// ============================= DRAW =================================
 
 
 void world_draw(World* world, GFC_Vector3D lightPos, GFC_Color lightColor) {

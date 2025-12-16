@@ -22,7 +22,9 @@ static UI_Window* nextWindow = NULL;		//'cause ideally  EACH window would have a
 
 
 
-
+extern Uint8 _START_SCREEN;
+extern Uint8 _EDITING;
+extern Uint8 _GAME_STARTED;
 
 
 static SJson* _windowJson = NULL; //Global variable to store the entire JSon file 'moves.def'
@@ -171,12 +173,12 @@ void window_free(UI_Window* self) {
 		//Remember,  gfc_deleting a point in the list fucks up the rest of the list.  So don't alter the list.  AND, as an extra precaution, I'll iterate backwards, just incase
 		for (i = (c - 1); i >= 0; i--) {
 			element = NULL;
-			slog("Freeing element");
+			//slog("Freeing element");	//Jlog
 			//but2 = gfc_list_get_nth(self->button_list, 1);			//for testing purposes
 			//slog("Button %i's position: %f", 1, but2->position.x);
 			element = gfc_list_get_nth(self->element_list, i);
 			if ((!element) || (!element->_inuse)) continue;
-			slog("The TYPE of the element being freed is: %i:", element->type);
+			//slog("The TYPE of the element being freed is: %i:", element->type);	//Jlog
 			//slog("Printing something about Button #%i BEFORE Button_Free to be sure I'm not FUCKING tripping: %f", i, element->position.x);
 			ui_element_free(element);
 
@@ -191,7 +193,12 @@ void window_free(UI_Window* self) {
 }
 
 
-//--------------------------------------------------------------------------------
+// ========================================
+
+
+//	WINDOW BUILDING
+
+// --------------------------------------------------------------------------------
 
 //Not currently used.  Because this is best for Surfaces with NUMEROUS things that need to be drawn at once.. most of my windows wil lat most 20 different elements on scren at a time. As opposed to Worlds that have dozens of tiles
 /*void window_layer_build(UI_Window* window) {
@@ -280,7 +287,6 @@ void window_configure(UI_Window* self, SJson* json) {
 	const char* win_sprite = NULL;
 	win_sprite = sj_object_get_string(json, "window_sprite");
 	if (win_sprite) { //if the Window itself has a sprite
-		slog("Window has a sprite");
 		GFC_Vector2D sp_sz = {0};
 		sj_object_get_vector2d(json, "window_sprite_size", &sp_sz);  //function from gfc_config.h
 		//slog("Sprite Size vector fetched from json object's x: %i", (Uint32)sp_sz.x);
@@ -305,7 +311,6 @@ void window_configure(UI_Window* self, SJson* json) {
 		self->position = win_pos;
 
 	}
-
 	else { slog("Window did not have a sprite"); }
 
 	//-----------------------------------------------
@@ -396,10 +401,17 @@ void window_configure(UI_Window* self, SJson* json) {
 					elem->type = ELEMT_B;		//Specify it's type for the sake of the upcoming configure function (and a bunch of other things tbh):
 					ui_element_configure(elem, button); //Configure the UI element with the JSON object it needs
 
+					// I'm setting NewWingow  and CloseWindow buttons HERE specifically.. since this is where I can see the funciton
 					if (elem->ui.button.actionType == BT_NewWindow) {
 						elem->ui.button.action = window_transition;
 					}
 
+					else if (elem->ui.button.actionType == BT_StartGame) {
+						elem->ui.button.action = start_game;
+					}
+					else if (elem->ui.button.actionType == BT_EditGame) {
+						elem->ui.button.action = open_content_editor;
+					}
 
 					//slog("Configured Button #%i and adding it to the Element list", i); //Jlog
 					gfc_list_append(self->element_list, elem); //append the Button to our Window's list.  THIS will be the primary point of contact for them
@@ -414,19 +426,19 @@ void window_configure(UI_Window* self, SJson* json) {
 	//Build the layer so that I can draw the whole Window  (window's sprite AND alll button sprites)  in one fell swoop:
 	//window_layer_build(self);
 
-	//activeWindow = self;
+	activeWindow = self;
 	//slog("We should have an active window");
-	//self->prev = previousWindow;
-	
-	
+	self->prev = previousWindow;
+
 	//end of Configure function
 }
 
 void window_configure_from_file(UI_Window* self, const char* filename) {
 	SJson* json;
 	if (!self) { slog("No Window provided. Not configuring Window"); return; }
+	
 	json = sj_load(filename);
-	if (!json) { slog("SJson could not be made from filename. Not configuring Window"); return; }
+	if (!json) { slog("Json could not be made from filename. Not configuring Window"); return; }
 	window_configure(self, json);
 	//close it
 	sj_free(json);
@@ -446,16 +458,20 @@ void configure_all_windows() {
 		window = window_new();
 		windowDef = sj_array_get_nth(_windowDefs, i);  //for EVERY Object in the masterlist array:
 		filepath = sj_object_get_value_as_string(windowDef, "filepath"); //retrieve the filepath for that window
-		//slog("filePath of the window is: %s",filepath);
+		slog("filePath of the window is: %s",filepath);
 		window_configure_from_file(window, filepath);  //Sooo   my masterlist which is window_sub_system's window_system_list,  is getting allocated by window_Create,  and al lthose allocated spots are being filled in with relevant data
 		
 
 		//slog("Just configured the index i=%i 'th window. The name of this window's attack is: %s", i, window->name);
 	}
-	slog("Done configuring all windows");
+	slog("Done configuring all windows\n");
 
 }
 
+
+//====================================================================
+
+//	WINDOW ACCESSING  (element search)
 
 //-----------------------------------------------------------------------------------------------
 
@@ -479,6 +495,7 @@ UI_Element* window_retrieve_element_by_name(const char* elementName, UI_Window* 
 		win = window_search_by_name(windowName);
 		if (!win) {
 			slog("Window could not be found using filename. Cannot retrieve UI element");
+			return NULL;
 		}
 	}
 	else {
@@ -497,10 +514,11 @@ UI_Element* window_retrieve_element_by_name(const char* elementName, UI_Window* 
 		}
 		else {
 			element = NULL; // so that by the time we end the for loop, if we didn't find a match, element is still NULL and not just the last thing in the list
+			// :/ this.. DIDN'T FRICKIN' work for some reason... so just declare it again at the end :/
 		}
 	}
 	slog("Could not find element '%s' in provided window", elementName);
-	return element;
+	return NULL;
 }
 
 GFC_Rect ui_element_return_position(UI_Element* element/*, UI_Window* window, const char* windowName*/) {
@@ -554,31 +572,26 @@ void window_set_active(UI_Window* windowToSet) {
 	activeWindow = windowToSet;
 }
 
-//void set_selected(int index) {
-//	selected_button_index = index;
-//}
-//void inc_selected() {
-//	if (selected_button_index < 3) {
-//		selected_button_index++;
-//	}
-//}
-//void dec_selected() {
-//	if (selected_button_index > 0) {
-//		selected_button_index--;
-//	}
-//}
-//Uint8 get_selected() {
-//	return selected_button_index;
-//}
-//
-//void reset_selected() {
-//	selected_button_index = 0;
-//}
+
+// ========================================================
+
+//	WINDOW BUTTONS
+
+// ----------------------------------------
 
 
+void start_game(UI_Button* self) {
+	if (!self) return;
+	_START_SCREEN = 0;
+	_EDITING = 0;
+	_GAME_STARTED = 1;
+}
+void open_content_editor(UI_Button* self) {
+	if (!self) return;
+	window_transition(self);
+	_EDITING = 1;
+}
 
-//J note after break:   I can just set the activeWindow whenever each button is pressed. Because each window will be created !  I can just NOT free the old one!!
-	//or. I just make a list of OpenWindows once configured,  removed from that list once freed.  And ofc I can configure them as many times as needed. Open Windows would be those like the Main Battle screen that need to stay open but not ACTIVELY drawn.
 void window_transition(UI_Button* self) {
 	if (!self) {
 		slog("No button provided. Window will not transition.");
@@ -597,7 +610,7 @@ void window_transition(UI_Button* self) {
 	}
 	previousWindow = activeWindow;
 	window_set_active(win);
-	slog("New Window loaded. Name of previous: %s", previousWindow->name);
+	slog("New Window '%s' loaded. Name of previous: %s", activeWindow->name, previousWindow->name);
 
 
 	/*	//artifact of old thinking:   Using next & prev pointer to swap between ONLY 2 windows.  Since before,  I would constantly window_new() to make said window
@@ -663,7 +676,9 @@ void window_go_back() {
 	nextWindow = temp;
 }
 
+// returns the index where Buttons start in a window's Element List
 int get_window_button_index(UI_Window* win) {
+	if (!win || !win->element_list) return;
 	int index = 0;
 
 	index += win->labelCount;
@@ -672,14 +687,19 @@ int get_window_button_index(UI_Window* win) {
 	return index;
 }
 
-//We will not perform any actions in Window.   instead this exact framework  will go through the list of the Window's elements,  to return the Button that's selected, in the funciton: get_selected_button()
+// I literally do not uset this funciton for anything in 3D
+/*
+//We will not perform any actions in Window.  
+	//instead this function (using the selected button index from get_selected_button)
+	//will go through the list of the Window's elements,  to return the Button that's selected, in the funciton: get_selected_button()
+// It can be called from any file that has access to window.h.   And the buttons' action function pointers
+	// must be SET IN that file... since I can't see them from up here
 void button_perform_action(int selected, UI_Window* win) {
 	//this is gonna have to load windows in the same way Worlds do
 	if (!win) { slog("Window not provided. Not performing any button actions"); return; }
 	int index = 0;
 	GFC_Vector2D position = { 0 };
 	UI_Element* elem;
-	UI_Button* button;
 	//slog("Selected's current value is: %i",selected);
 
 	if (win->element_list) {
@@ -701,7 +721,81 @@ void button_perform_action(int selected, UI_Window* win) {
 		
 	}
 }
+*/
 
+
+// To be called in an update function
+// I need to RETURN the button. so IF overlapping && IF click, I call the action :/
+UI_Element* get_button_overlap(GFC_Vector2D point) {
+	UI_Window* window;
+	window = window_get_active();
+	if (!window) return;
+	int i, c, b = 0;
+	int result;
+	UI_Element* element;
+	UI_Button* button;
+
+	int index = get_window_button_index(window);
+
+	// I only want to iterate through the buttons.
+	if (window->element_list) {
+		c = gfc_list_count(window->element_list);
+		for (index; index < c; index++) {
+			element = gfc_list_nth(window->element_list, index);
+			button = &element->ui.button;
+			if (is_point_overlapping_button(point, button)) {
+				// return the first button found to have overlap
+				return element;
+			}
+		}
+	}
+
+	return NULL;
+
+}
+
+
+/*
+button = get_selected_button(get_selected(), window);
+//oo !   But if I'm attacking.  I don't want window to take care of that.  I just wanna send the attack!!
+
+if (button) {  //lmfao  just in case get_selected returns NULL.  Don't wanna crash by trying to do button stuff on a non-button
+	//Using the button's   actionType.  SET IT'S action  function to point to ATTACK  or CONVERSE
+	//slog("Button's actionType is: %i. From window: '%s'", button->actionType, window->name);
+
+	//SETTING the action function  for ALL actionTypes..  so I can just call button->action(button).
+
+	//  BT_NewWindow  is the ONLY Button Type that assigns an action function.  We'll do the rest here.
+
+	if (button->actionType & BT_CloseWindow) {
+		//slog("This button would Close a window!");
+		button->action = battle_end;
+	}
+	if (button->actionType & BT_Tame) {
+		button->action = dialogue_commence;
+		//slog("Button action assigned to DIALOGUE_COMMENCE");
+	}
+	if (button->actionType & BT_Flee) {
+		//slog("This button would Close a window!");
+		button->action = battle_end;
+	}
+	if ((button->actionType & BT_Attack) || (button->actionType & BT_Converse)) {
+		button->action = NULL;
+	}
+
+	if (button->action) {
+		//slog("Performing action");
+		button->action(button);
+	}
+	else if ((button->actionType & BT_Attack) || (button->actionType & BT_Converse)) {
+		slog("Using attack");
+		use_attack(self);
+	}
+	else {
+		slog("Selected button does not have an Action assigned to it. Selected index: %i", get_selected());
+	}
+}
+*/
 
 
 
@@ -764,10 +858,10 @@ void window_draw(UI_Window* window) {
 	if (window->element_list) {
 		c = gfc_list_count(window->element_list);
 		for (i = 0; i < c; i++) {
+			
 			element = gfc_list_nth(window->element_list, i);
 			//slog("Element of type: %i",element->type); //Jlog
 			if ((!element) || (!element->elem_draw) || element->_invisible ) continue;
-
 			//Call the element's draw function
 			if (element->type & ELEMT_B) {
 				b = i - button_index; //Because i iterates through ALL elements.  but I need Buttons to start from 0.  Subtract the difference

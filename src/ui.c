@@ -2,11 +2,12 @@
 #include "simple_logger.h"
 
 #include "gfc_config.h"
+#include "gf2d_mouse.h"
 
 #include "ui.h"
 
 
-Uint8 selected_button_index = 0; //global variable that I can Set() and Get()  - primarily is use through the Player_think_battle function
+Uint8 selected_button_index = -1; //global variable that I can Set() and Get()  - primarily is use through the Player_think_battle function
 
 typedef struct {  //our singleton system/manager
 	Uint32			ui_elem_max;
@@ -190,21 +191,25 @@ int button_get_type(const char* action) {
 		//slog("UI_Button should close the window");
 		return BT_CloseWindow;
 	}
-	if (gfc_strlcmp(action, "attack") == 0) {
-		//slog("UI_Button should close the window");
-		return BT_Attack;
+	if (gfc_strlcmp(action, "setParameter") == 0) {
+		//slog("UI_Button should set the parameter");
+		return BT_SetParameter;
 	}
-	if (gfc_strlcmp(action, "converse") == 0) {
-		//slog("UI_Button should close the window");
-		return BT_Converse;
+	if (gfc_strlcmp(action, "increment") == 0) {
+		//slog("Incrememnting button");
+		return BT_Increment;
 	}
-	if (gfc_strlcmp(action, "tame") == 0) {
-		//slog("Tame button found.");
-		return BT_Tame;
+	if (gfc_strlcmp(action, "decrement") == 0) {
+		//slog("Decrementing button found.");
+		return BT_Decrement;
 	}
-	if (gfc_strlcmp(action, "flee") == 0) {
-		//slog("UI_Button should close the window");
-		return BT_Flee;
+	if (gfc_strlcmp(action, "startGame") == 0) {
+		slog("Start Game button found.");
+		return BT_StartGame;
+	}
+	if (gfc_strlcmp(action, "contentEdit") == 0) {
+		slog("Edit Game button found.");
+		return BT_EditGame;
 	}
 
 	//slog("Neither IF statement occurred,  returning ButtonType 0");
@@ -216,6 +221,10 @@ void button_configure(UI_Button* self, SJson* json) {
 
 	char* button_action_json = sj_object_get_string(json, "action");
 	self->actionType = button_get_type(button_action_json);
+
+	// if there isn't one in the json object, it's 0. Which is OP_None
+	sj_object_get_int(json, "parameter", &self->parameter);
+	//if(self->parameter) slog("Button has parameter integer: %i",self->parameter);
 
 	//Have to move this section into Window.   Right after the buttons are configured
 	/*if (self->actionType == BT_NewWindow) {
@@ -229,23 +238,25 @@ void button_configure(UI_Button* self, SJson* json) {
 	//Button Sprite section
 	const char* button_sprite = NULL;
 	button_sprite = sj_object_get_string(json, "sprite");
-	if (button_sprite) { //if the Window itself has a sprite
+	if (button_sprite) { //if the button itself has a sprite
 		//slog("This button's Sprite is '%s'", button_sprite);
 		GFC_Vector2D b_sp_sz = { 0 };
 		sj_object_get_vector2d(json, "sprite_size", &b_sp_sz);  //function from gfc_config.h
 		//slog("Sprite Size vector fetched from json object's x: %i", (Uint32)b_sp_sz.x);
 
+		Uint32 framesPerLine;
+		sj_object_get_int32(json, "spriteFPL", &framesPerLine);
 		//load the sprite into the object's sprite data member
 		self->sprite = gf2d_sprite_load(
 			button_sprite,
 			(Uint32)b_sp_sz.x,
 			(Uint32)b_sp_sz.y,
-			2);
+			framesPerLine);
 		if (!self->sprite->surface) { slog("Button does not have a sprite SURFACE"); }
 		//slog("Button Sprite's Frame Height is: %i", self->sprite->frame_h);
 		self->sprite_size = b_sp_sz;
 		self->center = gfc_vector2d(b_sp_sz.x * 0.5, b_sp_sz.y * 0.5);
-		self->framesPerLine = 2;	//yeah 'cause if I want the buttons to be highlighted upon Selection-  wait . FUCK
+		self->framesPerLine = framesPerLine;	//yeah 'cause if I want the buttons to be highlighted upon Selection-  wait . FUCK
 		self->frame = 0;
 
 		GFC_Vector4D bounds;
@@ -263,20 +274,31 @@ void button_configure(UI_Button* self, SJson* json) {
 	//Save the next window it's meant to create (IF it needs to)
 	const char* button_new_window = NULL;
 	if (self->actionType & BT_NewWindow) {
-		if (self->actionType & BT_CloseWindow) slog("Just testing the other actionType to make sure it DOESN'T proc");
-
 		button_new_window = sj_object_get_string(json, "nextWindow");
 		gfc_line_cpy(self->windowToOpen, button_new_window);
-		//slog("Button's next window to open should be: %s", self->windowToOpen);		//Jlog
+
+	}
+	if (self->actionType & BT_CloseWindow) {
+		if (self->sprite) {
+			slog("Button with sprite filename '%s' should CLOSE a window", self->sprite->filename);
+		}
+	}
+	if (self->actionType & BT_EditGame) {
+		if (self->sprite) {
+			slog("Button with sprite filename '%s' should OPEN CONTENT EDITOR", self->sprite->filename);
+		}
+		button_new_window = sj_object_get_string(json, "nextWindow");
+		gfc_line_cpy(self->windowToOpen, button_new_window);
 	}
 
 }
 
+// Buttons will now be mainly for the content editor:  These selection will MAINLY be used for the Position, Rotation, Scale buttons
 void set_selected(int index) {
 	selected_button_index = index;
 }
 void inc_selected() {
-	if (selected_button_index < 3) {
+	if (selected_button_index < 2) {
 		selected_button_index++;
 	}
 }
@@ -291,6 +313,17 @@ Uint8 get_selected() {
 
 void reset_selected() {
 	selected_button_index = 0;
+}
+
+
+int is_point_overlapping_button(GFC_Vector2D point, UI_Button* button) {
+	if (!button) {
+		return 0;
+	}
+	// this became so much simpler considering the way the center of sprites doesn't work :/
+	GFC_Rect buttonBox = gfc_rect(button->position.x, button->position.y, button->sprite_size.x, button->sprite_size.y);
+
+	return gfc_point_in_rect(point, buttonBox);
 }
 
 
@@ -343,13 +376,6 @@ void ui_element_configure_from_file(UI_Element* ui, const char* filename) {
 }
 
 
-/**
-* @brief draw all inuse entities, if they have a sprite
-*/
-void ui_system_draw_all();  //**********I MIGHT!!  want a parameter here for the type of encounter
-
-//I SHOULD MAKE THIS A  Draw_Entire_Window( Window* win) KINDA THING 
-
 
 //=============================
 //Draw functions
@@ -380,17 +406,20 @@ void image_draw(UI_Element* self) {
 
 
 void button_draw(UI_Element* self) {
+	if (!self) return;
 	int frame;
 	
 	UI_Button* button = &(self->ui.button);
 	frame = 0;
-
+	if (!button || !button->sprite) return;
 	//when drawing the elements, I want to know WHICH one is selected. So that I can make THIS specific iteration's frame = 1
 	if (self->ui.button._selected == selected_button_index) {
 		frame = 1;
 		//slog("Selected_Button_index == %i ; SELECTED == %i", selected_button_index, selected);
 	}  //and first frame selected SHOULD be 0 so !  this works actually
-	else { frame = 0; }
+	else {
+		frame = is_point_overlapping_button(gf2d_mouse_get_position(), &self->ui.button);
+	}
 	
 	gf2d_sprite_draw(button->sprite,
 		button->position,
@@ -433,8 +462,4 @@ void draw_health_stat(UI_Image* self, float frame) {
 }
 
 
-/*if (_INBATTLE) {
-	load ALLL battle assets
-
-
-}*/
+//  E O F

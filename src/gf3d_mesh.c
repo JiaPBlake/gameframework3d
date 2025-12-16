@@ -356,6 +356,9 @@ void gf3d_mesh_free(Mesh* mesh) {
 
     mesh->_refCount--;
     slog("The refcount has been drecreased. it is now: %i", mesh->_refCount); //Jlog
+    if (mesh->filename) {
+        slog("That ^ was mesh filename '%s' btw", mesh->filename);
+    }
     if (mesh->_refCount > 0) {
         return; // don't free it yet if I still have references to it
     }

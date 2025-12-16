@@ -114,6 +114,9 @@ void entity_system_init(Uint32 max_ents) {
 		return;
 	}
 	entity_system.entity_max = max_ents;
+
+	radar = NULL; // just in case
+
 	atexit(entity_system_close);
 
 }
@@ -618,13 +621,18 @@ void projectile_damage(Entity *projectile, Entity* collidedEnt) {
 
 void entity_set_radar_range() {
 	radar = window_retrieve_element_by_name("Radar_bg", NULL, "Flight UI");
+	if (!radar) { //if it didn't work, we either messed up,  or we're simply not on a screen where the Flight UI is needed
+		slog("Radar element was not found for entity system to use");
+		return;
+	}
+	slog("Radar found");
 	radar_range = radar->ui.image.sprite_size.x;
-	float radar_scale = player_get_radar_scale();
-	radar_range = radar_range*radar_scale;
+	//float radar_scale = player_get_radar_scale();
+	radar_range = radar_range /**radar_scale*/; //don't do this here.  try it in the if() of ent_update_radar()  ~Line 688.  see if that works
 	slog("The radar's range should be: %f", radar_range);
 }
 
-// return
+// return the radar element that entity is referencing  (used in world.c)
 UI_Element* entity_get_radar(float* rangeOutput) {
 	*rangeOutput = radar_range;
 	return radar;
@@ -632,7 +640,7 @@ UI_Element* entity_get_radar(float* rangeOutput) {
 
 void entity_update_radar() {
 	if (!radar) {
-		slog("No radar. Can't update entities");
+		//slog("No radar. Can't update entities");  //Jlog
 		return;
 	}
 	Entity* player = { 0 };
@@ -656,6 +664,7 @@ void entity_update_radar() {
 	float myAngle = 0;
 	float angleToRotateBlip = 0;
 
+
 	int i, c, j = 0;
 	if (world->entity_list) {
 
@@ -669,13 +678,18 @@ void entity_update_radar() {
 		c = gfc_list_count(world->entity_list);
 		radar_scale = player_get_radar_scale();
 		for (i = 0; i < c; i++) {
+			// don't continue if I have max radar blips in my array.
+			if (world->radar_list_count >= MAX_RADAR_BLIPS) {
+				break;
+			}
+
 			other = gfc_list_get_nth(world->entity_list, i);
 			if (other->_inuse && other->team != ETT_player) {
 				gfc_vector3d_sub(delta, other->position, player->position);
-				// if the other entity is within my range:
+				// if the other entity is within my range (WORLD SPACE):
 				distance = gfc_vector3d_magnitude_squared(delta);
 				//slog("distance is: %f", distance);
-				if ( distance < (radar_range * radar_range)) {
+				if ( distance < (radar_range * radar_range)*radar_scale) {
 					distance = sqrt(distance);
 					// I don't care what their Z axis (Up down) position is.  Just the X & Y plane
 					delta.z = 0;
@@ -711,7 +725,7 @@ void entity_update_radar() {
 					//gfc_list_append(world->radar_list,&radar_Pos);
 					world->radar_list[j] = radar_Pos;
 					j++;
-					world->radar_list_count = j;
+					world->radar_list_count = j; //when I add index 0, count will be 1
 				}
 				
 			}
@@ -793,7 +807,7 @@ void player_draw(Entity* ent, GFC_Vector3D lightPos, GFC_Color lightColor) {
 		ent->scale
 	);
 	
-	player_animation(ent); //which SETS its mesh.   Ah! and then I can also handle attack animations in this function! Like using the open-mouth frame for breath attacks
+	if(ent->drawBounds)	player_animation(ent); //which SETS its mesh.   Ah! and then I can also handle attack animations in this function! Like using the open-mouth frame for breath attacks
 
 	gf3d_mesh_draw(
 		ent->mesh,

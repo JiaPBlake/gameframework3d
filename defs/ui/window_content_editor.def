@@ -1,5 +1,5 @@
 {
-  "window_name": "Content_Editor",
+  "window_name": "Content Editor",
   "window_sprite": "images/ui/content_editor/ContentEditor_Sprite.png",
   "window_sprite_size": [ 1280, 720 ],
   "window_bounds": [ 0, 0, 1280, 720 ],
@@ -11,7 +11,7 @@
       "tag": "dialogue",
       "font_size": 3,
       "color": [ 255, 20, 20, 255 ],
-      "position": [ 400, 100 ],
+      "position": [ 970, 50 ],
       "invisible":0
     },
     {
@@ -20,7 +20,7 @@
       "tag": "dialogue",
       "font_size": 3,
       "color": [ 255, 20, 20, 255 ],
-      "position": [ 400, 100 ],
+      "position": [ 970, 300 ],
       "invisible":0
     },
     {
@@ -29,18 +29,50 @@
       "tag": "dialogue",
       "font_size": 3,
       "color": [ 255, 20, 20, 255 ],
-      "position": [ 400, 100 ],
-      "invisible":0
+      "position": [ 970, 450 ],
+      "invisible":1
     }
   ],
   "buttons": [
     {
-      "name":"Start Button",
-      "sprite": "images/ui/start_button.png",
-      "button_position": [ 600, 470 ],
-      "sprite_size": [ 330, 166 ],
-      "bounds": [ -165, -83, 330, 166 ],
-      "action": "startGame"
+      "name": "Left Arrow Button - Position",
+      "sprite": "images/ui/content_editor/Left_button.png",
+      "button_position": [ 1000, 200 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "decrement",
+      "parameter": 1
+    },
+    {
+      "name": "Right Arrow Button - Position",
+      "sprite": "images/ui/content_editor/Right_button.png",
+      "button_position": [ 1150, 200 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "increment",
+      "parameter": 1
+    },
+    {
+      "name": "Left Arrow Button - Rotation",
+      "sprite": "images/ui/content_editor/Left_button.png",
+      "button_position": [ 1000, 450 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "decrement",
+      "parameter": 2
+    },
+    {
+      "name": "Right Arrow Button - Rotation",
+      "sprite": "images/ui/content_editor/Right_button.png",
+      "button_position": [ 1150, 450 ],
+      "sprite_size": [ 45, 55 ],
+      "spriteFPL": 2,
+      "bounds": [ -23, -27, 45, 55 ],
+      "action": "increment",
+      "parameter": 2
     }
 
   ]

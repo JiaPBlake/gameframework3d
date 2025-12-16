@@ -98,7 +98,9 @@ void player_data_free(Entity* self) {
 	PlayerEntityData* data;
 	data = (PlayerEntityData*)self->data; //cast the Void pointer specifically to a PlayerEntityData* pointer
 
-	self->mesh = data->mesh_original;
+	if(data->mesh_original){
+		self->mesh = data->mesh_original;
+	}
 	//slog("data->mesh_original filename: '%s' is: %p\nself->mesh filename: '%s' is: %p", data->mesh_original->filename, data->mesh_original, self->mesh->filename, self->mesh); //Jlog
 	data->mesh_original = NULL;
 	// hrm.  Yeah. Free the alternate meshes HERE, since they were my responsibility...
@@ -293,35 +295,39 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	slog("Player's radar Scale is: %f", data->radar_scale);
 
 	// ======== Sequence of Meshes ==========
-	const char* filename = NULL;
-	data->mesh_original = self->mesh;  // holy fuck I think it's because I implemented get it by filename . SPECIFICALLY BECAUSE I FREE THE TEST MONSTER'S MESH FIRST THING!! RAAHHH
+	// I'm gonna use drawBuonds as a flag for whether I should even load up the anims.. because it takes a little bit lol
+	sj_object_get_int(json, "draw_anims", &self->drawBounds);
 	
-	sj_object_get_int(json, "animation_flight_timer", &data->animation_flight_time);
-	animation_flight_timer = data->animation_flight_time;
-	slog("\n\nFlight time is set to: %i", data->animation_flight_time);
+	if(self->drawBounds){
+		const char* filename = NULL;
+		data->mesh_original = self->mesh;  // holy fuck I think it's because I implemented get it by filename . SPECIFICALLY BECAUSE I FREE THE TEST MONSTER'S MESH FIRST THING!! RAAHHH
+	
+		sj_object_get_int(json, "animation_flight_timer", &data->animation_flight_time);
+		animation_flight_timer = data->animation_flight_time;
+		slog("\n\nFlight time is set to: %i", data->animation_flight_time);
 
-	filename = sj_object_get_string(json, "mesh_fly_up");
-	if (filename) { //if it has a mesh
-		data->mesh_flying_wing_up = gf3d_mesh_load_obj(filename);
-		if (!data->mesh_flying_wing_up) {
-			slog("Flying (UP) Mesh did not load for the player from obj file: %s", filename);
+		filename = sj_object_get_string(json, "mesh_fly_up");
+		if (filename) { //if it has a mesh
+			data->mesh_flying_wing_up = gf3d_mesh_load_obj(filename);
+			if (!data->mesh_flying_wing_up) {
+				slog("Flying (UP) Mesh did not load for the player from obj file: %s", filename);
+			}
+		}
+		else {
+			slog("Filename could not be read for Flying (UP) Mesh");
+		}
+		filename = NULL;
+		filename = sj_object_get_string(json, "mesh_fly_down");
+		if (filename) { //if it has a mesh
+			data->mesh_flying_wing_down = gf3d_mesh_load_obj(filename);
+			if (!data->mesh_flying_wing_down) {
+				slog("Flying (DOWN) Mesh did not load for the player from obj file: %s", filename);
+			}
+		}
+		else {
+			slog("Filename could not be read for Flying (DOWN) Mesh");
 		}
 	}
-	else {
-		slog("Filename could not be read for Flying (UP) Mesh");
-	}
-	filename = NULL;
-	filename = sj_object_get_string(json, "mesh_fly_down");
-	if (filename) { //if it has a mesh
-		data->mesh_flying_wing_down = gf3d_mesh_load_obj(filename);
-		if (!data->mesh_flying_wing_down) {
-			slog("Flying (DOWN) Mesh did not load for the player from obj file: %s", filename);
-		}
-	}
-	else {
-		slog("Filename could not be read for Flying (DOWN) Mesh");
-	}
-
 
 	// =============================
 
@@ -377,8 +383,6 @@ Entity* player_new_entity(GFC_Vector4D position, const char* defFile) //added de
 	self->data = data;   //"data" is the type-associated version.
 	//Set my global variable. So others can find me with the player_get_the() function
 	thePlayer = self;
-
-	self->drawBounds = 1; //Testing bounds
 
 	//slog("Player done"); //Jlog
 	sj_free(json);
@@ -870,6 +874,8 @@ void player_update(Entity* self) {
 	GFC_Vector4D newQuat = gfc_vector4d(0,0,0,1); // Make a new, default quaternion.
 	
 
+	//  :/  yknow.. maybe it's not even broken.  and I'm just tripping because I have nothing more than a skybox to determine my orientation.
+
 	// Z
 	axis = gfc_vector3d(0, 0, 1);
 	delta = jb_quaternion_vector(axis, data->angle_vector.z);
@@ -885,6 +891,28 @@ void player_update(Entity* self) {
 	axis = gfc_vector3d(1, 0, 0);
 	delta = jb_quaternion_vector(axis, data->angle_vector.x);
 	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL x axis -- the locality I owe simply to the nature of quaternions
+
+
+	/*  after my short talk with classmate... this shit is worse tho
+	// X - Pitch (Right)
+	axis = gfc_vector3d(1, 0, 0);
+	delta = jb_quaternion_vector(axis, data->angle_vector.x);
+	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL x axis -- the locality I owe simply to the nature of quaternions
+	quaternion_normalize(&newQuat);
+
+	// Y - Roll (Forward)
+	axis = gfc_vector3d(0, 1, 0);  // it doesn't fucking matter which axis I use  I STILL get that WEIRD FUCKING gimble lock shit
+	delta = jb_quaternion_vector(axis, data->angle_vector.y);
+	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL y axis
+	quaternion_normalize(&newQuat);
+
+	// Z - Yaw (Up)
+	axis = gfc_vector3d(0, 0, 1);
+	delta = jb_quaternion_vector(axis, data->angle_vector.z);
+	jb_quaternion_multiply(&newQuat, newQuat, delta); // Rotate it on LOCAL z axis
+	quaternion_normalize(&newQuat);
+	*/
+
 
 
 // The rotation matrix mighttt?? work?  From what I remember, it's 90* off..

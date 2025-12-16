@@ -63,6 +63,11 @@ void obstacles_clean() {
 	entity_free(end_point_obstacle);
 }
 
+void ring_collide(Entity* self) {
+	if (!self) return;
+	//gfc_sound_play( , -1);   //play the sound and then disappear
+	obstacle_copy_free(self);
+}
 
 void obstacle_configure_behavior_functions(Entity* self) {
 	ObstacleData* data;
@@ -74,7 +79,7 @@ void obstacle_configure_behavior_functions(Entity* self) {
 		slog("Ring obstacle found: %s. Setting Collide function", self->name); //Jlog
 		//self->think = obstacle_ring_think;
 		//self->update = obstacle_ring_update;
-		self->collide_callback = obstacle_copy_free;
+		self->collide_callback = ring_collide/*obstacle_copy_free*/;
 	}
 	else if (data->obstType & OBT_Tunnel) {
 		//slog("Tunnel obstacle found: %s. Setting Think and Update", self->name); //Jlog

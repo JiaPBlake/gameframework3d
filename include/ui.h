@@ -49,12 +49,21 @@ typedef enum {
 	BT_none = 0,
 	BT_NewWindow = 1,
 	BT_CloseWindow = 2,
-	BT_Attack = 4,
-	BT_Converse = 8,
-	BT_Tame = 16,
-	BT_Flee = 32,
-	BT_MAX = 64
+	BT_SetParameter = 4,
+	BT_Increment = 8,
+	BT_Decrement = 16,
+	BT_StartGame = 32,
+	BT_EditGame = 64,
+	BT_MAX = 127
 }ButtonType;
+
+typedef enum {
+	OP_none = 0,
+	OP_Position = 1,
+	OP_Rotation = 2,
+	OP_Scale = 4,
+	OP_MAX = 8
+}ObstacleParameters;
 
 typedef struct Button_S {
 	Uint8				_selected;		/**< Flag for whetehr the button is selected (to change frame and highlight)*/
@@ -67,11 +76,12 @@ typedef struct Button_S {
 	Uint32				framesPerLine;
 	GFC_Rect			bounds;			//x,y  Top left corner
 	GFC_Vector2D		center;
-	GFC_Vector2D		position;		/**< where to draw it*/
-	float				rotation;	 //deadass DO NOT know how rotation works 
+	GFC_Vector2D		position;		/**< where to draw it*/ 
 
 	//MAYBE FONT?? [a.k.a Label ?]   it'll all be hand-drawn anyway
 
+
+	ObstacleParameters	parameter;	// For the arrow buttons in my content editor.  signified WHICH parameter they're changing
 
 	// Implement the Collision in player.c   JUST like world [write the function here, include it].  That's an order.
 	//wait .  no fuck you we're operating on Enters.   YUP YUP!!  WASD AND ENTERS			lmao - April 2nd (so, after the mideterm, whereas these 2 lines were before.  WINDOW is supposed to handle input
@@ -166,14 +176,23 @@ void ui_element_configure_from_file(UI_Element* self, const char* filename);
 
 //	==========================		DRAWING
 
-//For selecting buttons
-void set_selected(int index);
+//For selecting buttons.  Sets the global index value
 void inc_selected();
 void dec_selected();
-
+void set_selected(int index);
 Uint8 get_selected();
 
 void reset_selected();
+
+/**
+ * @brief Check to see if a pointer in 2D space (most likely the cursor) is overlapping with the specified provided butotn
+ * @param point - the point
+ * @param button - pointer to the button
+ * @return 1 if the point is within the Rectangle; 0 otherwise
+ */
+int is_point_overlapping_button(GFC_Vector2D point, UI_Button* button);
+
+
 
 void adjust_health(Sprite* healthbar);
 

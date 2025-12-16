@@ -12,6 +12,7 @@
 #define MAX_RADAR_BLIPS 20
 
 typedef struct {
+	Uint8				_inuse;
 	GFC_TextLine		name;
 	Mesh				*terrain;
 	Texture				*texture;
@@ -33,6 +34,19 @@ typedef struct {
 
 void set_world_radar_list_length(World* world);
 
+// =========  UPDATE !
+	// now that I'm doing content editing, and saving worlds.. I'm paranoid that I'm going to forget to free one
+	// so let's make a manager!
+
+/**
+ * @brief: initializes the world subsystem
+ * @param: max_world - how many worlds to support at once
+*/
+void world_system_init(Uint32 max_worlds);
+
+
+// ====
+
 /**
  * @brief Create new world object
  * @return NULL if unable to allocate, returns a pointer to the World otherwise
@@ -49,6 +63,12 @@ World* world_load(const char* filename);
 
 void world_free(World* world);
 
+/**
+ * @brief Save a player-created world into a Json file
+ * @param world - pointer to the world whose config details you want to save
+ * @param filename - what to name the file of your saved world
+*/
+void world_save(World* world, const char* filename);
 
 
 /**

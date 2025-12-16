@@ -1,0 +1,25 @@
+{
+	"windows": [
+		{
+			"name": "Start Screen",
+			"filepath": "defs/ui/window_start_screen.def"
+		},
+		{
+			"name": "Flight UI",
+			"filepath": "defs/ui/window_flight_ui.def"
+		},
+		{
+			"name": "Content Editor",
+			"filepath": "defs/ui/window_content_editor.def"
+		},
+		{
+			"name": "Content Editor (Save File)",
+			"filepath": "defs/ui/window_save_file.def"
+		}
+		{
+			"name": "dialogue_screen",
+			"filepath": "defs/ui/window_dialogue.def"
+		}
+
+	]
+}

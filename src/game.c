@@ -36,6 +36,8 @@
 
 // Dec 12:  Ohhh yeah.. UI system.....
 #include "window.h" // includes ui  -> includes [my] text
+// Dec 15:  oh boy.. json saving..
+#include "content_editor.h"
 
 extern int __DEBUG;
 
@@ -45,6 +47,14 @@ static float fps = 0;
 
 void parse_arguments(int argc,char *argv[]);
 void game_frame_delay();
+
+
+Uint8 _MOUSEBUTTON;
+int mouseClickTimer = 0; //10 frames
+
+Uint8 _START_SCREEN = 0;
+Uint8 _EDITING = 0;
+Uint8 _GAME_STARTED;
 
 void exitGame()
 {
@@ -58,7 +68,7 @@ int main(int argc,char *argv[])
     //local variables
     //Sprite *bg;
     //J add:
-    Mesh* mesh;
+    Mesh* skyBoxMesh;
     Texture* texture;
     GFC_Vector3D cam = { 0, 100, 15 };
     GFC_Matrix4 id, dinoM;
@@ -69,8 +79,6 @@ int main(int argc,char *argv[])
     //Monster Spawn:
     int i;
     Entity* testMonster;
-    //no longer need testMonster2
-    GFC_Vector4D testMonster2SpawnLoc = gfc_vector4d(10, 10, 10, 0);
 
     //World:
     World* world;
@@ -81,7 +89,7 @@ int main(int argc,char *argv[])
 
     // Radar Sprite
     //Sprite* radarbg;
-    UI_Window* testWindow;
+    //UI_Window* testWindow;
 
     //Sound ??
     GFC_Sound* test_sound;
@@ -98,20 +106,21 @@ int main(int argc,char *argv[])
     //gf3d init         here's where we get to Vulkan
     gf3d_vgraphics_init("config/setup.cfg");
     gf2d_font_init("config/font.cfg");
-    //J add 3 lines:
+    //J add 3 lines: =======================================
     text_init(500);
     ui_system_init(100);
     window_system_init(15);
+    window_masterlist_initialize("defs/ui/ui_windows.def");
+    // ==========================================
 
     gfc_action_init(1024); //default: 1025
     gf2d_actor_init(1000);  //default: 1000
 
     //J add init:
     
-    //Note,  just like our entity manager,  there is a close() function only within the .c file which is called atExit() so dw about cleaning it up here in game.c
+    //Note, for sound: just like our entity manager,  there is a close() function only within the .c file which is called atExit() so dw about cleaning it up here in game.c
     // Also calls SDL's Mix_Quit for you :D
-
-    // Check for:  # of channels,  # channelGroups, # maxMusic.
+        // Check for:  # of channels,  # channelGroups, # maxMusic.
     gfc_sound_init_config("config/audio.cfg");
 
     // **  When I start to work with Body's,  add body init BEFORE entity methinks..?  or-  hm. wait. YEAH! no, yes this is correct. Add Body before Ents
@@ -119,30 +128,35 @@ int main(int argc,char *argv[])
         //yeahh and then when I clean it up too,  Ent's will go first, which will Free the ent's Body.  So if body_system_close() was incorrectly called BEFORE ent tries to do that, things will go wrong
 
     //body_system_init(200);  // oh shit.  I mean Space. lol same difference
-
+    // Not using bodies
+    
+    // oh my-  PLEASE remember that world depends on entity...  entity should be freed FIRST, so it needs to be initalized AFTER WORLDS
+    world_system_init(6); // really, this number should never be more than 4 buut just in case ig
     entity_system_init(200);
     
+    
+// ==================
+
     //game init
     srand(SDL_GetTicks());
     slog_sync();
     //bg = gf2d_sprite_load_image("images/bg_flat.png");
-    //radarbg = gf2d_sprite_load("images/ui/radar_bg.png", 250, 250,1);
-
-    testWindow = window_new();
-    window_configure_from_file(testWindow, "defs/ui/window_flight_ui.def");
-
     gf2d_mouse_load("actors/mouse.actor");
+
+
+
+    //   my stuff =========
     //J add:
     //mesh = gf3d_mesh_load_obj("models/dino/dino.obj");
     // Entity (Monster) spawn test:   works!! and it is indeed blue :o
-    testMonster = monster_spawn_test(gfc_vector3d(0,0,0), GFC_COLOR_BLUE);
+    //testMonster = monster_spawn_test(gfc_vector3d(0, 0, 0), GFC_COLOR_BLUE);
     //slog("Dino mesh loaded");
     //texture = gf3d_texture_load("models/dino/dino.png");
     gfc_matrix4_identity(id);
 
     //gf3d_camera_look_at(gfc_vector3d(0, 0, 0), &cam);
     //camera_entity_spawn(cam, testMonster);
-    slog("Test Monster's position is x: %f, x: %f, z: %f", testMonster->position.x, testMonster->position.y, testMonster->position.z);
+    //slog("Test Monster's position is x: %f, x: %f, z: %f", testMonster->position.x, testMonster->position.y, testMonster->position.z);
 
     //monster_spawn() here.  Just spawn a bunch of agumon with random colors
     /*for (i = 0; i < 2; i++) {
@@ -150,13 +164,25 @@ int main(int argc,char *argv[])
     }*/
 
 
+    //radarbg = gf2d_sprite_load("images/ui/radar_bg.png", 250, 250,1);
+
+    
+// Configure all the windows before the game starts
+    //slog("Initializing all windows");
+    //window_masterlist_initialize("defs/ui/ui_windows.def");
+    configure_all_windows();
+
+    //testWindow = window_new();
+    //window_configure_from_file(testWindow, "defs/ui/window_content_editor.def");
+    
+
     // More Skybox variable initialization:
-    mesh = gf3d_mesh_load_obj("models/sky/sky.obj");
+    skyBoxMesh = gf3d_mesh_load_obj("models/sky/sky.obj");
     texture = gf3d_texture_load("models/sky/sky.png");
     slog("Skybox Mesh & Texture loaded");
 
+    
     world = world_load("defs/obstacleLevel.def");
-    //monster_spawn(testMonster2SpawnLoc, "defs/enemy_mover.def");
 
     entity_set_radar_range();
     world_setup_radar();
@@ -164,65 +190,124 @@ int main(int argc,char *argv[])
     // Audio..?  mainly the BGM     wait lmao make this a Honkai Part 2 track
     music = gfc_sound_load_music("audio/Mountkid_Dino.mp3");
     Mix_PlayMusic(music, -1);
-    slog("Beginning game loop");
+
+
+    int content_success = 0;
+    content_success = content_editor_initialize();
+
+    UI_Element* buttonPressed = {0};
+    UI_Window* window;
+    UI_Window* gameStartWindow;
+    gameStartWindow = window_search_by_name("Start Screen");
+    if (gameStartWindow) {
+        window_set_active(gameStartWindow);
+        _START_SCREEN = 1;
+    }
+    
+    slog("\nBeginning game loop\n");
     // main game loop    
+    
+    
     while(!_done)
     {
-        
         gfc_input_update();
         gf2d_mouse_update();
+        _MOUSEBUTTON = gf2d_mouse_button_pressed(0); // 0 to specify I'm talking about the left mouse button
         gf2d_font_update();
+        
+        if (_MOUSEBUTTON) {
+            slog("Mouse click detected");            
+
+        }
+        
+        if (_EDITING && content_success) {
+            content_editor_update();
+        }
+
+
         //world updates
-        theta += 0.01;
-        gfc_matrix4_rotate_z(dinoM, id, theta);
-        //put ent think and ent update in here
-        entity_system_think_all();
-        //space_update();
-        entity_system_update_all();
-        entity_update_radar();      //updates the screen positions of all entities in range of me
+        //theta += 0.01;
+        //gfc_matrix4_rotate_z(dinoM, id, theta);
+        
+        if (_START_SCREEN && !_EDITING) {
+            gameStartWindow = window_search_by_name("Start Screen");
+            window_set_active(gameStartWindow);
+            if (_MOUSEBUTTON) {
+                buttonPressed = get_button_overlap(gf2d_mouse_get_position());
+                if (buttonPressed) {
+                    slog("The name of the button I pressed is: %s", buttonPressed->name);
+
+                    // CALL THE ACTION FUNCTION HERE
+                    buttonPressed->ui.button.action(&buttonPressed->ui.button);
+                }
+                buttonPressed = NULL; // reset it just in case
+            }
+        }
+        if (_GAME_STARTED) {
+            window = window_search_by_name("Flight UI");
+            window_set_active(window); // even if this fails for some reason, still let me play the game
+            _GAME_STARTED = 0;
+            _START_SCREEN = 0;
+            _EDITING = 0;
+        }
+
+        if(!_START_SCREEN && !_EDITING) {
+            //put ent think and ent update in here
+            entity_system_think_all();
+            //space_update();
+            entity_system_update_all();
+            entity_update_radar();      //updates the screen positions of all entities in range of me
 
 
-        //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
-        //slog("Contact at a y value of: %f",contact.y);
-        //camera updaes
-        //gf3d_camera_update_view();
-        gf3d_camera_update_view_q(); //good lord PLEASE don't break
+            //world_edge_test(world, player->position, gfc_vector3d(0, 0, -10), &contact); //This works. Now place it in entity think or update
+            //slog("Contact at a y value of: %f",contact.y);
+            //camera updaes
+            //gf3d_camera_update_view();
+            gf3d_camera_update_view_q(); //good lord PLEASE don't break
+        }
+
 
         // do NOT do ANYYY updates between render_start()  and render_end().
         gf3d_vgraphics_render_start();
-                //3D draws
-            gf3d_mesh_sky_draw(mesh, id, GFC_COLOR_WHITE, texture);
-            //world after the sky, before the entities.  But it doesn't really matter because the pipelines are submitted in the correct order
-            world_draw(world, lightPos, GFC_COLOR_RED);
 
-            gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED);
+
+        //3D draws
+            if(!_START_SCREEN && !_EDITING){
+                gf3d_mesh_sky_draw(skyBoxMesh, id, GFC_COLOR_WHITE, texture);
+                //world after the sky, before the entities.  But it doesn't really matter because the pipelines are submitted in the correct order
+                world_draw(world, lightPos, GFC_COLOR_RED);
+
+                //gf3d_mesh_draw(mesh, dinoM, GFC_COLOR_BLUE, texture, lightPos, GFC_COLOR_RED); // for drawing the very first test mesh we made
 
 
                 //entity_system_draw_all(lightPos, GFC_COLOR_WHITE);  // no longer drawing ALL entities in the list, because of the way I've done obstacles. Now, I draw the world's entities when I draw the world
-
-                //2D draws
-                //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0));
-                window_draw(testWindow);
+            }
+        //2D draws       
+                //gf2d_sprite_draw_image(bg, gfc_vector2d(0, 0)); // example starter code
+            //Draw the window all the time
+            window_draw(window_get_active());
+                
+            if(!_START_SCREEN && !_EDITING){
+                
                 //gf2d_sprite_draw_simple(radarbg, gfc_vector2d(50,150),0); //no longer need this now that it's part of the Flight UI window
                 sprite_draw_enemies_on_radar();
 
-
-                gf2d_font_draw_line_tag("ALT+F4 to exit",FT_H1,GFC_COLOR_WHITE, gfc_vector2d(10,10));
-                gf2d_mouse_draw();
-                // J note: consider getting rid of all the 2D draws in case the agumon doesn't render
-                
+            }
+            gf2d_font_draw_line_tag("ALT+F4 to exit",FT_H1,GFC_COLOR_WHITE, gfc_vector2d(10,10));
+            gf2d_mouse_draw();
+            
         gf3d_vgraphics_render_end();
         if (gfc_input_command_down("exit"))_done = 1; // exit condition
         game_frame_delay();
     }    
     vkDeviceWaitIdle(gf3d_vgraphics_get_default_logical_device());    
     //cleanup
-    slog("gf3d program end");
+    slog("\ngf3d program end\n\n");
     Mix_FreeMusic(music);
-    gf3d_mesh_free(mesh);
+    gf3d_mesh_free(skyBoxMesh);
     gf3d_texture_free(texture);
-    window_free(testWindow);
-    entity_free(testMonster);
+   // window_free(testWindow);
+    //entity_free(testMonster);
 
     world_free(world);
     //entity_free(player);  //commenting this out while I test spawn function

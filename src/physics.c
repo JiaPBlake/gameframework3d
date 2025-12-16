@@ -44,7 +44,9 @@ void quaternion_set_axis_from_angles(Quaternion *quat, float alpha, float beta) 
 }
 
 
+// I've looked over this formula 50 fucking times I know that it's right .  What I DON'T FUCKING KNOW  is why this shit is different from quat multiplication..
 
+// like.. I think we just have to have some fundamental mfing misunderstandings here. Because YOU TOLD ME that to "convert a point to a quat" I don't have to do the half angle shit
 GFC_Vector4D hamilton_product(GFC_Vector4D quat1, GFC_Vector4D quat2) {
 	GFC_Vector4D result = { 0 };
 
@@ -60,7 +62,7 @@ void jb_quaternion_rotate_point(GFC_Vector4D quatVec, GFC_Vector3D point, GFC_Ve
 		slog("The provided out vector points to NULL");
 		return;
 	}
-	
+	quaternion_normalize(&quatVec);
 	//GFC_Vector4D quatVec = jb_quaternion_vector(quat.normalVector, quat.angle);  //Back when the first parameter was a Quaternion struct..
 	GFC_Vector4D quatConj = { 0 };
 	quatConj.w = quatVec.w;
@@ -88,13 +90,14 @@ void jb_quaternion_rotate_point(GFC_Vector4D quatVec, GFC_Vector3D point, GFC_Ve
 // Note: This SHOULD, in fact, be a Unit Quaternion.   See https://liorsinai.github.io/mathematics/2021/12/03/quaternion-3#:~:text=powers%20with%20quaternions.-,Rotations%20with%20quaternions,-Finally%2C%20we%20have
 GFC_Vector4D jb_quaternion_vector(GFC_Vector3D axis, float angle) {
 	GFC_Vector4D q = { 0 };
-	gfc_vector3d_normalize(&axis); //normalize it, just in case it isn't already
+	//gfc_vector3d_normalize(&axis); //normalize it, just in case it isn't already
 
 	float sinOfAngle = sinf((angle)*0.5); //Remember, it has to be the angle divided in half
 	q.w = cosf((angle) * 0.5);
 	q.x = sinOfAngle * axis.x;
 	q.y = sinOfAngle * axis.y;
 	q.z = sinOfAngle * axis.z;
+	quaternion_normalize(&q);
 
 	return q;
 }
@@ -115,6 +118,7 @@ void quaternion_normalize(GFC_Vector4D* quatToNorm) {
 
 
 // Thanks to this website https://www.thepulsar.be/article/quaternion-based-rotations/#:~:text=That%20way%2C%20the%20previous%20equation  for the simplified formula for multiplication
+// This paper says the same thing: https://www.songho.ca/math/quaternion/quaternion.html
 void jb_quaternion_multiply(GFC_Vector4D *output, GFC_Vector4D quat1, GFC_Vector4D quat2) {
 	GFC_Vector4D resultantQuat = { 0 };
 	// Since we write quaternions to be the sum of a scaler  (q.w)  + a vector (q.x + q.y + q.z):
@@ -147,6 +151,8 @@ void jb_quaternion_multiply(GFC_Vector4D *output, GFC_Vector4D quat1, GFC_Vector
 	resultantQuat.z = quat1.w * quat2.z + quat1.z * quat2.w + quat1.x * quat2.y - quat1.y * quat2.x;
 	*/
 
+	//resultantQuat = hamilton_product(quat1, quat2);   // like.. .this works better than swapping hamilton for quat_multiply.. 'cause then THAT just fucks up the god damn camera
+
 	output->x = resultantQuat.x;
 	output->y = resultantQuat.y;
 	output->z = resultantQuat.z;
@@ -170,6 +176,16 @@ Quaternion jb_quaternion_from_quaternion_vector(GFC_Vector4D quatVector) {
 	Quaternion newQ = { 0 };
 	newQ.angle = (acosf(quatVector.w)) * 2; //Undo the cos(theta/2) to get the angle
 	GFC_Vector3D normal = { 0 };
+	// catch identity quaternions:   https://danceswithcode.net/engineeringnotes/quaternions/quaternions.html#:~:text=There%20is%20one%20special%20case%20in%20which
+	if (newQ.angle > 0.999) {
+		newQ.angle = 0;
+		normal = gfc_vector3d(1,0,0);
+
+		gfc_vector3d_copy(newQ.normalVector, normal);
+		return newQ; //lowkey no idea if I did the math for this right, let's hope so
+	}
+	
+	
 	float sinOfAngle = sin(newQ.angle * 0.5);
 	normal.x = (quatVector.x / sinOfAngle);
 	normal.y = (quatVector.y / sinOfAngle);
@@ -177,6 +193,7 @@ Quaternion jb_quaternion_from_quaternion_vector(GFC_Vector4D quatVector) {
 
 	gfc_vector3d_copy(newQ.normalVector, normal);
 	return newQ; //lowkey no idea if I did the math for this right, let's hope so
+	//pretty sure I did
 }
 
 
